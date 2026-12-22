@@ -1,5 +1,12 @@
 # Versies
 
+## 7 (22 dec 2026)
+- Nieuwe wapens: RPG, Desert Eagle, sniper met scope, en granaten
+- Hoofd gaat stap voor stap kapot (3 schoten) of ontploft in een klap
+- Sniper: headshot in slow motion door de scope (op scherm; in VR groot boven het bord)
+- 48 verschillende kills die rouleren, zodat je weinig herhaling ziet
+- Laatste kill van de partij is een atoombom
+
 ## 6 (22 dec 2026)
 - Versienummer in het startscherm en bij Opties, en deze lijst
 
