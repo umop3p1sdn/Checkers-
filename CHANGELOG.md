@@ -1,5 +1,12 @@
 # Versies
 
+## 10 (22 dec 2026)
+- VR: vrij rondvliegen met de joysticks
+- Op scherm: lager kijken en dichterbij komen
+- Inzoomen alleen nog bij de sniper: vloeiend naar hem toe, door de scope, en weer terug
+- Slow motion zonder inzoom bij ongeveer 1 op de 4 andere kills
+- Minder haperingen bij de eerste kills
+
 ## 9 (22 dec 2026)
 - Geen opbouw meer: vanaf de eerste steen meteen gore kills
 
