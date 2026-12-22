@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Nettest</title><pre id="u">bezig</pre><script type="module">
+import * as N from './lib/net.js';const L=[],z=t=>{L.push(t);u.textContent=L.join('\n')},w=s=>new Promise(r=>setTimeout(r,s*1000)),DB='https://basketball-30825-default-rtdb.europe-west1.firebasedatabase.app/checkers/spel/';
+try{const c=await N.maak('w');z('gemaakt '+/^\d{4}$/.test(c));let n=0;const l=new N.Lijn(c,'w',()=>n++);await w(2);z('stroom open '+!!(l.s&&l.s.id&&l.s.id.w));
+const put=(p,v)=>fetch(DB+c+'/'+p+'.json',{method:'PUT',body:JSON.stringify(v)});await put('id/z','ander');await w(1);z('tegenstander gezien '+(l.s.id.z==='ander'));const r=await N.doeMee(c);z('zelfde speler terug '+(r.kant==='w'));
+l.stuur('z/1/m0000',{v:61,n:50,p:'61.50',s:5});await w(1);const s=await(await fetch(DB+c+'.json')).json();z('zet opgeslagen '+(s.z[1].m0000.n===50));const t=performance.now();await put('z/1/m0001',{v:32,n:43,p:'32.43',s:6});while(!l.s.z[1].m0001&&performance.now()-t<5000)await w(.02);z('zet ontvangen na '+Math.round(performance.now()-t)+' ms');z('hartslag '+(l.s.hb.w>1e12));l.sluit();await w(1);await fetch(DB+c+'.json',{method:'DELETE'});z('opgeruimd '+((await(await fetch(DB+c+'.json')).json())===null));z('KLAAR')}catch(e){z('FOUT '+e.message)}
+</script>
