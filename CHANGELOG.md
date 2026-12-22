@@ -1,5 +1,8 @@
 # Versies
 
+## 9 (22 dec 2026)
+- Geen opbouw meer: vanaf de eerste steen meteen gore kills
+
 ## 8 (22 dec 2026)
 - Computer tegen computer: kijken naar een partij, na afloop start vanzelf een nieuwe
 
