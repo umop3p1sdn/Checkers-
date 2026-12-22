@@ -4,6 +4,7 @@ Checkers in VR and on mobile: burgers tegen militairen. Speel op https://umop3p1
 - `index.html` beeld, bediening, regie en spelverloop
 - `lib/regels.js` damregels (internationaal, 10x10), zonder beeld en los te testen
 - `lib/figuren.js` figuren, wapens, vallen, voertuigen
+- `lib/computer.js` computertegenstander (3 niveaus), draait als worker
 - `lib/net.js` online spelen via Firebase; leest en schrijft alleen onder `/checkers/`
 - `lib/three.js` three.js r170 (MIT)
 - `art/` lichte kopieën van modellen, geluid en texturen uit Step-forward
