@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Checkers</title>
+<meta name="description" content="Dammen met burgers tegen militairen. Speel met een code tegen elkaar, op mobiel of in VR.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%2314120f%27 d=%27M0 0h32v32H0z%27/%3E%3Ccircle cx=%2712%27 cy=%2718%27 r=%279%27 fill=%27%23e0662a%27/%3E%3Ccircle cx=%2721%27 cy=%2713%27 r=%278%27 fill=%27%234f8fc4%27/%3E%3C/svg%3E">
+<meta name="theme-color" content="#14120f">
+<style>
+:root{--ink:#14120f;--zand:#e9dfca;--dof:#a99f8b;--oranje:#e0662a;--blauw:#4f8fc4;--goud:#e3b34a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--zand);font:500 16px/1.4 "Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#balk{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px 0;pointer-events:none}
+#stand{background:rgba(20,18,15,.78);padding:8px 14px;border-left:4px solid var(--dof);max-width:70vw}
+#stand b{display:block;font-size:19px;line-height:1.15}#stand span{color:var(--dof);font-size:14px}
+#stand.w{border-color:var(--oranje)}#stand.z{border-color:var(--blauw)}
+button{font:inherit;font-weight:700;color:var(--zand);background:#2b2721;border:0;min-height:48px;padding:0 16px;cursor:pointer}
+button:active{transform:translateY(1px)}button:focus-visible{outline:2px solid var(--goud);outline-offset:2px}
+#opt{pointer-events:auto;background:rgba(20,18,15,.78);min-height:44px}
+#paneel{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:420px;max-height:88%;overflow:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom));background:rgba(20,18,15,.92)}
+@media (min-width:760px){#paneel{right:auto;left:40px;bottom:40px}}
+#paneel h1{margin:0;font-size:38px;line-height:1;letter-spacing:.02em;text-transform:uppercase;font-weight:800}
+#paneel p{margin:8px 0 0;color:var(--dof);white-space:pre-line}
+#paneel .groot{font-size:64px;font-weight:800;letter-spacing:.14em;line-height:1.1;margin-top:8px;color:var(--goud);font-variant-numeric:tabular-nums}
+#knop{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:16px}
+#knop button{grid-column:span 6;text-align:left}#knop button.half{grid-column:span 3}#knop button.derde{grid-column:span 2;text-align:center;font-size:22px}
+#knop .w{background:var(--oranje);color:#1a0d05}#knop .z{background:var(--blauw);color:#06121c}#knop .hoofd{background:var(--zand);color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Dambord"></canvas>
+<div id="balk" hidden><div id="stand" role="status"><b></b><span></span></div><button id="opt">Opties</button></div>
+<div id="paneel"><h1></h1><p></p><div class="groot"></div><div id="knop"></div></div>
+<script type="module">
+import * as T from './lib/three.js';
+import {Partij, vrijZicht, rng, donker} from './lib/regels.js';
+import {Figuur, WAPEN, MAAT, laadBasis, laadModel, laadDing, textuur} from './lib/figuren.js';
+import * as Net from './lib/net.js';
+const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), klem = (x, a, b) => Math.max(a, Math.min(b, x)), zacht = u => u*u*(3 - 2*u);
+const bewaar = (k, v) => { try { if (v === undefined) return localStorage.getItem('ck_' + k); localStorage.setItem('ck_' + k, v); } catch(_){ return null; } };
+const X = i => i%10 - 4.5, Z = i => (i/10|0) - 4.5;
+
+// ================= beeld =================
+const R = new T.WebGLRenderer({canvas:$('#c'), antialias:true, powerPreference:'high-performance'}); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor'); R.xr.setFoveation(0.6);
+const S = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, 0.05, 400), tafel = new T.Group(), hemi = new T.HemisphereLight(0xffffff, 0x8a7a66, 1.5), zon = new T.DirectionalLight(0xffffff, 2.2); S.add(tafel, hemi, zon, zon.target, cam);
+zon.position.set(-7, 14, 6); zon.castShadow = true; zon.shadow.mapSize.set(2048, 2048); Object.assign(zon.shadow.camera, {left:-9, right:9, top:9, bottom:-9, near:1, far:40}); zon.shadow.bias = -0.0008; zon.shadow.normalBias = 0.02;
+const inVR = () => R.xr.isPresenting;
+
+// ---- ondergrond (keuze) ----
+const GROND = {
+  Gemengd:{l:['zand_foto', 'stoeptegels', 'zand_steen', 'beton_platen', 'metro_vloer', 'kinderkop'], d:['gras', 'asfalt_foto', 'klinker_vis', 'stoep', 'planken', 'rots_wand', 'breuksteen', 'boogsteen'], rand:'asfalt_foto', vloer:'grond_droog'},
+  Stad:{l:['stoeptegels', 'beton_platen', 'metro_vloer', 'stoep2'], d:['asfalt_foto', 'weg', 'klinker_vis', 'stoep'], rand:'asfalt_foto', vloer:'weg'},
+  Woestijn:{l:['zand_foto', 'zand_steen', 'k_zand'], d:['rots_wand', 'grond_droog', 'zand_grind'], rand:'zand_grind', vloer:'zand_foto'},
+  Natuur:{l:['zand_steen', 'grond_droog', 'rots_blok'], d:['gras', 'breuksteen', 'gras'], rand:'grond_droog', vloer:'gras'},
+  Winter:{l:['sneeuw_foto', 'sneeuw_foto', 'beton_platen'], d:['rots_wand', 'boogsteen', 'asfalt_foto'], rand:'asfalt_foto', vloer:'sneeuw_foto'},
+  Hout:{l:['parket', 'plank'], d:['planken', 'golf_roest'], rand:'plank', vloer:'beton2'}};
+// h = hoogte van de horizon in de foto (0 = boven), k = kleur van de verte, z = zonkleur
+const LUCHT = {Haven:{f:'haven', h:0.8, k:0x6b4a3a, z:0xffc890, i:0.95, zi:1.9}, 'Rode lucht':{f:'hq', h:0.86, k:0x2b0f10, z:0xff9a80, i:0.85, zi:1.9}, Nacht:{f:'nacht', h:0.54, k:0x060b16, z:0x9fb9ff, i:0.75, zi:1.5}, Skyline:{f:'stad', h:0.74, k:0x9a9a98, z:0xf4f4ff, i:1.35, zi:1.6}, Bergen:{f:'winter', h:0.97, k:0x3c4557, z:0xeaf0ff, i:1.35, zi:1.8}, Duinen:{f:'woestijn', h:0.78, k:0x9c8570, z:0xfff0d8, i:1.35, zi:2.3}, Blauw:{f:'blauw', h:1, k:0x9dc4ea, z:0xffffff, i:1.4, zi:2.4}};
+const kies = (o, k, st) => o[bewaar(k)] ? bewaar(k) : st; let grond = kies(GROND, 'grond', 'Gemengd'), lucht = kies(LUCHT, 'lucht', 'Duinen');
+const BT = document.createElement('canvas'); BT.width = BT.height = 2048; const bordTex = new T.CanvasTexture(BT); bordTex.colorSpace = T.SRGBColorSpace; bordTex.anisotropy = 8;
+const bordM = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshLambertMaterial({map:bordTex})); bordM.rotation.x = -Math.PI/2; bordM.receiveShadow = true; tafel.add(bordM);
+const RAND = 2.6, randMat = new T.MeshLambertMaterial(), lijstMat = new T.MeshLambertMaterial({color:0x2a241d}), blok = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.receiveShadow = true; tafel.add(o); return o; };
+{ const b = 10 + RAND*2, g = new T.PlaneGeometry(b, b), r = new T.Mesh(g, randMat); r.rotation.x = -Math.PI/2; r.position.y = -0.012; r.receiveShadow = true; tafel.add(r);
+  for (const s of [-1, 1]){ blok(10.24, 0.06, 0.12, 0, -0.005, s*5.06, lijstMat); blok(0.12, 0.06, 10, s*5.06, -0.005, 0, lijstMat); }
+  blok(b + 0.2, 0.5, b + 0.2, 0, -0.27, 0, lijstMat); }
+const vloerMat = new T.MeshLambertMaterial(), vloer = new T.Mesh(new T.CircleGeometry(120, 48), vloerMat); vloer.rotation.x = -Math.PI/2; vloer.position.y = -0.5; vloer.receiveShadow = true; S.add(vloer);
+const poot = new T.Mesh(new T.BoxGeometry(1.1, 1, 1.1), new T.MeshLambertMaterial({color:0x2a241d})); poot.visible = false; S.add(poot);
+const beeldje = f => new Promise((ok, nee) => { const i = new Image(); i.onload = () => ok(i); i.onerror = nee; i.src = 'art/map/' + f + '.jpg'; });
+let grondNr = 0;
+async function zetGrond(){ const nr = ++grondNr, G = GROND[grond], n = [...new Set([...G.l, ...G.d])], im = {}; await Promise.all(n.map(async f => im[f] = await beeldje(f))); const [ra, vl] = await Promise.all([textuur('art/map/' + G.rand + '.jpg'), textuur('art/map/' + G.vloer + '.jpg')]); if (nr !== grondNr) return;
+  const c = BT.getContext('2d'), r = rng(7), q = 204.8;
+  for (let i = 0; i < 100; i++){ const d = donker(i), L = d ? G.d : G.l, I = im[L[r()*L.length|0]], x = i%10*q, y = (i/10|0)*q, m = Math.min(I.width, I.height), s = m*(0.42 + r()*0.2), dr = (r()*4|0)*Math.PI/2;
+    c.save(); c.beginPath(); c.rect(x, y, q, q); c.clip(); c.translate(x + q/2, y + q/2); c.rotate(dr); c.drawImage(I, r()*(I.width - s), r()*(I.height - s), s, s, -q/2 - 1, -q/2 - 1, q + 2, q + 2); c.restore();
+    c.fillStyle = d ? 'rgba(12,10,8,.4)' : 'rgba(255,246,226,.3)'; c.fillRect(x, y, q, q);
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, y, q, 3); c.fillRect(x, y, 3, q); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, y + q - 4, q, 4); c.fillRect(x + q - 4, y, 4, q); }
+  bordTex.needsUpdate = true; for (const [m, t, n] of [[randMat, ra, 4], [vloerMat, vl, 60]]){ t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(n, n); if (m.map) m.map.dispose(); m.map = t; m.color.setScalar(m === randMat ? 0.62 : 0.8); m.needsUpdate = true; } }
+const luchtMat = new T.ShaderMaterial({side:T.BackSide, depthWrite:false, uniforms:{m:{value:null}, h:{value:0.8}, k:{value:new T.Color()}}, vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec3 p;uniform sampler2D m;uniform float h;uniform vec3 k;void main(){vec3 d=normalize(p);float e=asin(clamp(d.y,-1.,1.)),a=atan(d.x,-d.z)/3.14159265;float u=abs(fract(a+.25)*2.-1.);float t=e/.62;float v=h*(1.-clamp(t,0.,.985));vec3 c=textureLod(m,vec2(u,1.-v),smoothstep(.8,1.9,t)*9.).rgb;c=mix(c,k,smoothstep(.015,-.03,e));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'});
+const koepel = new T.Mesh(new T.SphereGeometry(180, 48, 32), luchtMat); koepel.frustumCulled = false; koepel.renderOrder = -10; S.add(koepel); let luchtNr = 0;
+async function zetLucht(){ const nr = ++luchtNr, L = LUCHT[lucht], t = await textuur('art/map/lucht_' + L.f + '.jpg'); if (nr !== luchtNr) return; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; const o = luchtMat.uniforms.m.value; luchtMat.uniforms.m.value = t; luchtMat.uniforms.h.value = L.h; luchtMat.uniforms.k.value.set(L.k); if (o) o.dispose();
+  S.fog = new T.Fog(L.k, 26, 105); hemi.intensity = L.i*1.5; hemi.color.set(0xffffff).lerp(new T.Color(L.z), 0.35); zon.color.set(L.z); zon.intensity = L.zi*1.3; }
+
+// ================= geluid =================
+let AC, uitG, dicht; const BUF = {}; let stil = bewaar('stil') === '1';
+const SND = 'ak ak2 ar ar2 bersa bersa2 cd cd2 m12 m122 m1911 m19112 m45 m452 nova nova2 ppq ppq2 ppsh ppsh2 sniper punch_heavy_000 punch_heavy_001 punch_heavy_002 p_1 p_3 p_5 p_7 p_9 p_11'.split(' ');
+function geluidAan(){ if (AC){ if (AC.state === 'suspended') AC.resume(); return; } try { AC = new (window.AudioContext || window.webkitAudioContext)(); uitG = AC.createGain(); dicht = AC.createDynamicsCompressor(); uitG.connect(dicht).connect(AC.destination); uitG.gain.value = stil ? 0 : 0.8;
+  for (const n of [...SND, 'motor_rij']) fetch('art/snd/' + n + (n === 'motor_rij' ? '.ogg' : '.mp3')).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(b => BUF[n] = b).catch(() => {});
+  const b = BUF.ruis = AC.createBuffer(1, AC.sampleRate*2, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1; } catch(_){ AC = null; } }
+function klank(n, v = 1, rate = 1, o = {}){ if (!AC || !BUF[n]) return null; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF[n]; s.playbackRate.value = rate; s.loop = !!o.lus; let k = s; if (o.laag){ const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.laag; if (o.naar) f.frequency.exponentialRampToValueAtTime(o.naar, AC.currentTime + o.duur); k = s.connect(f); }
+  k.connect(g).connect(uitG); g.gain.value = v; s.start(); if (o.duur){ g.gain.setValueAtTime(v, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + o.duur); s.stop(AC.currentTime + o.duur); } return {s, g, stop:(t = 0.4) => { g.gain.setTargetAtTime(0, AC.currentTime, t/3); s.stop(AC.currentTime + t*2); }}; }
+const boem = v => { klank('ruis', v*1.6, 0.6, {laag:900, naar:60, duur:1.6}); klank('ruis', v, 1, {laag:4000, naar:200, duur:0.35}); };
+function heliGeluid(){ const k = klank('ruis', 0.5, 0.5, {laag:320, lus:true}); if (k){ const l = AC.createOscillator(), d = AC.createGain(); l.frequency.value = 12; l.type = 'sawtooth'; d.gain.value = 0.45; l.connect(d).connect(k.g.gain); l.start(); const st = k.stop; k.stop = t => { st(t); d.gain.setTargetAtTime(0, AC.currentTime, 0.1); l.stop(AC.currentTime + 1); }; } return k; }
+
+// ================= klok: alles loopt op speltijd, zodat slow motion overal klopt =================
+let nu = 0, traag = 1, traagDoel = 1, haast = 1; const lopend = new Set();
+const wacht = s => new Promise(ok => lopend.add({t:s, f:null, ok})), tween = (d, f) => new Promise(ok => lopend.add({t:d, d, f, ok}));
+function klok(s){ for (const l of [...lopend]){ l.t -= s; if (l.f) l.f(l.d ? klem(1 - l.t/l.d, 0, 1) : 1, s); if (l.t <= 0){ lopend.delete(l); l.ok(); } } }
+
+// ================= effecten per toneel (het bord, en in VR het podium erboven) =================
+const plaat = f => { const c = document.createElement('canvas'); c.width = c.height = 128; f(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+const gloedT = plaat(x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(0.25, '#ffd98a'); g.addColorStop(0.6, 'rgba(255,110,20,.5)'); g.addColorStop(1, 'rgba(255,60,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+const rookT = plaat(x => { for (let i = 0; i < 22; i++){ const a = Math.random()*6.3, d = Math.random()*34, g = x.createRadialGradient(64 + Math.cos(a)*d, 64 + Math.sin(a)*d, 0, 64 + Math.cos(a)*d, 64 + Math.sin(a)*d, 28); g.addColorStop(0, 'rgba(70,64,58,.3)'); g.addColorStop(1, 'rgba(70,64,58,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } });
+const vlekT = [0, 1, 2].map(() => plaat(x => { x.fillStyle = '#5c0806'; x.beginPath(); for (let i = 0; i <= 26; i++){ const a = i/26*6.283, r = 30 + Math.random()*13; x.lineTo(64 + Math.cos(a)*r, 64 + Math.sin(a)*r); } x.fill(); for (let i = 0; i < 16; i++){ const a = Math.random()*6.3, r = 42 + Math.random()*18; x.beginPath(); x.arc(64 + Math.cos(a)*r, 64 + Math.sin(a)*r, 1 + Math.random()*4, 0, 7); x.fill(); } }));
+const O = new T.Object3D(), dropG = new T.IcosahedronGeometry(1, 1), dropM = new T.MeshLambertMaterial({color:0x7a0a08}), tracerM = new T.MeshBasicMaterial({color:0xffe2a0, transparent:true, blending:T.AdditiveBlending, depthWrite:false}), kogelM = new T.MeshLambertMaterial({color:0xd9a441, emissive:0x5a3a08});
+const kogelG = new T.CapsuleGeometry(0.018, 0.07, 3, 8).rotateX(Math.PI/2), sprM = (m, add) => new T.SpriteMaterial({map:m, transparent:true, depthWrite:false, blending:add ? T.AdditiveBlending : T.NormalBlending});
+class Toneel {
+  constructor(g){ this.g = g; this.dr = []; this.im = new T.InstancedMesh(dropG, dropM, 420); this.im.count = 0; this.im.frustumCulled = false; g.add(this.im); this.vl = []; this.sp = []; this.br = []; }
+  bloed(p, dir, n, k = 1){ n = n*1.8|0; for (let i = 0; i < n && this.dr.length < 420; i++) this.dr.push({p:p.clone(), v:dir.clone().multiplyScalar((0.6 + Math.random()*2.6)*k).add(V((Math.random() - 0.5)*1.6, Math.random()*1.8, (Math.random() - 0.5)*1.6).multiplyScalar(k)), r:0.004 + Math.random()**3*0.014, spat:Math.random() < 0.08}); }
+  vlek(x, z, m, groei = 0.05){ if (Math.max(Math.abs(x), Math.abs(z)) > 7) return; const o = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map:vlekT[Math.random()*3|0], transparent:true, opacity:0.88, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2})); o.rotation.set(-Math.PI/2, 0, Math.random()*6.3); o.position.set(x, 0.006 + Math.random()*0.004, z); o.renderOrder = 1; this.g.add(o); this.vl.push({o, m, t:0, groei}); o.scale.setScalar(0.01); while (this.vl.length > 46){ const w = this.vl.shift(); w.o.removeFromParent(); w.o.material.dispose(); w.o.geometry.dispose(); } }
+  sprite(m, add, p, van, naar, duur, op = 1, stijg = 0){ const s = new T.Sprite(sprM(m, add)); s.position.copy(p); s.material.rotation = Math.random()*6.3; this.g.add(s); this.sp.push({s, van, naar, duur, t:0, op, stijg}); s.scale.setScalar(van); }
+  flits(p, m = 0.45){ this.sprite(gloedT, true, p, m, m*0.6, 0.06); }
+  spoor(a, b, duur = 0.05){ const d = a.distanceTo(b), o = new T.Mesh(new T.BoxGeometry(0.012, 0.012, 1), tracerM); o.position.copy(a).lerp(b, 0.5); o.scale.z = d; this.g.add(o); const m = b.clone(); this.g.localToWorld(m); o.lookAt(m); tween(duur, () => {}).then(() => { o.removeFromParent(); o.geometry.dispose(); }); }
+  knal(p, m = 1){ this.sprite(gloedT, true, p.clone().setY(p.y + 0.3*m), 0.4*m, 3.4*m, 0.28); for (let i = 0; i < 5; i++) this.sprite(gloedT, true, p.clone().add(V((Math.random() - 0.5)*1.4*m, 0.2 + Math.random()*0.8*m, (Math.random() - 0.5)*1.4*m)), 0.3*m, 1.6*m, 0.2 + Math.random()*0.25); for (let i = 0; i < 7; i++) this.sprite(rookT, false, p.clone().add(V((Math.random() - 0.5)*m, 0.2 + Math.random()*0.6*m, (Math.random() - 0.5)*m)), 0.3*m, 1.9*m, 1.1 + Math.random()*0.9, 0.55, 0.9); }
+  // los stuk wegslingeren
+  gooi(o, dir, k = 1){ if (o) this.br.push({o, v:dir.clone().multiplyScalar(1.5*k).add(V((Math.random() - 0.5)*1.2, 1.8 + Math.random()*1.2, (Math.random() - 0.5)*1.2)), as:V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), w:7 + Math.random()*7, d:0}); }
+  tik(s){ let n = 0; for (let i = this.br.length - 1; i >= 0; i--){ const b = this.br[i]; b.v.y -= 7.4*s; b.o.position.addScaledVector(b.v, s); b.o.quaternion.premultiply(BQ.setFromAxisAngle(b.as, b.w*s)); if ((b.d += s) > 0.03 && b.o.position.y > 0.1){ b.d = 0; this.bloed(b.o.position, V(0, 0, 0), 1, 0.4); }
+      if (b.o.position.y < 0.055){ b.o.position.y = 0.055; if (b.v.y < -1.2){ b.v.y *= -0.25; b.v.x *= 0.5; b.v.z *= 0.5; b.w *= 0.4; } else { const as = b.o.userData.as.clone().applyQuaternion(b.o.quaternion), pl = as.clone().setY(0).normalize(); b.o.quaternion.premultiply(Q().setFromUnitVectors(as, pl)); this.vlek(b.o.position.x, b.o.position.z, 0.4, 1); this.br.splice(i, 1); } } } for (let i = this.dr.length - 1; i >= 0; i--){ const d = this.dr[i]; d.v.y -= 7.4*s; d.p.addScaledVector(d.v, s); if (d.p.y < 0.01){ if (d.spat) this.vlek(d.p.x, d.p.z, 0.1 + Math.random()*0.2, 0.2); this.dr.splice(i, 1); continue; } O.position.copy(d.p); O.scale.set(d.r, d.r, d.r*(1 + Math.min(5, d.v.length()*1.3))); O.lookAt(d.p.x + d.v.x, d.p.y + d.v.y, d.p.z + d.v.z); O.updateMatrix(); this.im.setMatrixAt(n++, O.matrix); } this.im.count = n; if (n) this.im.instanceMatrix.needsUpdate = true;
+    for (const v of this.vl) if (v.t < 1){ v.t = Math.min(1, v.t + s/v.groei); v.o.scale.setScalar(v.m*(1 - (1 - v.t)**2)); }
+    for (let i = this.sp.length - 1; i >= 0; i--){ const q = this.sp[i]; q.t += s; const u = q.t/q.duur; if (u >= 1){ q.s.removeFromParent(); q.s.material.dispose(); this.sp.splice(i, 1); continue; } q.s.scale.setScalar(q.van + (q.naar - q.van)*Math.sqrt(u)); q.s.material.opacity = q.op*(1 - u*u); q.s.position.y += q.stijg*s; } }
+  leeg(){ this.vl.forEach(v => v.o.removeFromParent()); this.vl = []; this.dr = []; this.br = []; }
+}
+const BQ = Q(), bordT = new Toneel(tafel), podium = new T.Group(); podium.position.set(0, 2.3, 0); podium.scale.setScalar(2.7); podium.visible = false; tafel.add(podium); const podT = new Toneel(podium);
+{ const d = new T.Mesh(new T.CylinderGeometry(1.15, 1.05, 0.06, 40), new T.MeshLambertMaterial({color:0x4a4238})); d.position.y = -0.032; podium.add(d); }
+
+// ================= stukken =================
+const BURGERS = 'male01 male03 male04 male05 male06 male08 male11 male12 male14 male17 female01 female03 female05 female09'.split(' '), MIL = ['soldaat', 'soldaat3', 'soldaat4', 'soldaat_helm'];
+// per speler 20 wapens: 8 handwapens, 7 automatisch, 5 shotguns
+const WAP = {1:{hand:['pistol-1', 'pistol-6', 'revolver-4'], auto:['assaultrifle-3', 'submachinegun-4'], shot:['shotgun-sawedoff', 'shotgun-1']}, '-1':{hand:['pistol-4', 'pistol-1'], auto:['assaultrifle-1', 'submachinegun-2'], shot:['shotgun-3']}}, deelUit = (k, r) => [...Array(8).fill('hand'), ...Array(7).fill('auto'), ...Array(5).fill('shot')].map(s => { const L = WAP[k][s]; return [r(), L[r()*L.length|0]]; }).sort((p, q) => p[0] - q[0]).map(x => x[1]), WDAM = 'sniperrifle-3';
+const schijfG = new T.CylinderGeometry(0.41, 0.44, 0.07, 32), damG = new T.CylinderGeometry(0.46, 0.49, 0.08, 32), schijfM = {1:new T.MeshLambertMaterial({color:0xd35a22}), '-1':new T.MeshLambertMaterial({color:0x2f6ea6})}, goudM = new T.MeshLambertMaterial({color:0xe3b34a, emissive:0x4a3205});
+const modellen = {}; let stukken = new Map(), lijken = [], partij = new Partij(), kant = 1, geladen = 0;
+const vooruit = k => k === 1 ? Math.PI : 0;
+function maakStuk(model, k, w, dam){ const F = new Figuur(modellen[model], k, w), s = new T.Mesh(schijfG, schijfM[k]); s.position.y = 0.035; s.receiveShadow = true; F.g.add(s); F.schijf = s; F.lijf.position.y = 0.07; F.model = model; F.man = !/female/.test(model); F.g.rotation.y = vooruit(k); if (dam) maakDam(F); return F; }
+function maakDam(F){ F.dam = true; const r = new T.Mesh(damG, goudM); r.position.y = 0.0; F.g.add(r); F.schijf.position.y = 0.075; F.lijf.position.y = 0.11; F.g.scale.setScalar(1.16); F.geef(WDAM); }
+Figuur.prototype.geef = function(w){ const n = new Figuur(this.M, this.kant, w), W = n.W; n.lijf.remove(W); n.weg(); this.W.removeFromParent(); this.W = W; this.lijf.add(W); this.wapen = w; this.lang = !!WAPEN[w].v; };
+function plaats(zaad){ for (const F of new Set([...stukken.values(), ...lijken, ...(loper ? [loper] : [])])) F.weg(); loper = null; stukken = new Map(); lijken = []; bordT.leeg(); const r = rng(zaad), a = [...BURGERS, ...BURGERS].slice(0, 20).map(x => [r(), x]).sort((p, q) => p[0] - q[0]); const w1 = deelUit(1, r), w2 = deelUit(-1, r); let nb = 0, nm = 0;
+  for (let i = 0; i < 100; i++){ const v = partij.b[i]; if (!v) continue; const k = Math.sign(v), nr = k === 1 ? nb++ : nm++, F = maakStuk(k === 1 ? a[nr%20][1] : MIL[(nr + (r()*2|0))%4], k, (k === 1 ? w1 : w2)[nr%20], Math.abs(v) === 2); F.g.position.set(X(i), 0, Z(i)); F.g.rotation.y += (r() - 0.5)*0.35; tafel.add(F.g); stukken.set(i, F); } }
+
+// ================= regie (alleen op scherm; in VR beweegt de camera nooit) =================
+let regie = null, regieW = 0, schok = 0; const orb = {az:0, el:0.95, d:20, zoom:1}, cp = V(), cl = V(), rp = V(), rl = V();
+const film = f => { if (!inVR()) regie = {f, t:0}; }, filmUit = () => { regie = null; };
+function camera(dt, sdt){ if (inVR()) return; const laag = fase !== 'spel' || opties, pa = laag || !$('#paneel').hidden; elNu += ((laag ? 0.42 : orb.el) - elNu)*(1 - Math.exp(-dt*5)); const ov = pa && innerWidth < 760 ? innerHeight*(laag ? 0.2 : 0.12) : 0; if (Math.abs(ov - ovNu) > 0.5){ ovNu += (ov - ovNu)*(1 - Math.exp(-dt*6)); cam.setViewOffset(innerWidth, innerHeight, 0, ovNu, innerWidth, innerHeight); } const c = Math.cos(elNu), d = orb.d*orb.zoom, doel = V(0, laag ? 1 : 0.2, kantDraai*0.35*Math.cos(0)); cp.set(Math.sin(orb.az)*c*d, Math.sin(elNu)*d, Math.cos(orb.az)*c*d).add(doel); cl.copy(doel);
+  if (regie){ regie.t += sdt; regie.f(regie.t, rp, rl); regieW = Math.min(1, regieW + dt*3.2); } else regieW = Math.max(0, regieW - dt*2.4); const w = zacht(regieW);
+  cam.position.lerpVectors(cp, rp, w); cl.lerp(rl, w); if (schok > 0.001){ cam.position.add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(schok*0.35)); schok *= Math.exp(-dt*6); } cam.lookAt(cl); }
+let elNu = 0.5, ovNu = 0, kantDraai = 1, sleepOoit = false;
+function pas(){ const w = innerWidth, h = innerHeight; if (inVR()) return; R.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); if (!sleepOoit) orb.el = w < h ? 1.12 : 0.92; orb.el = klem(orb.el, 0.3, 1.5); const t = Math.tan(cam.fov*Math.PI/360), ta = t*cam.aspect; let d = 8;   // afstand waarbij het hele bord in beeld past
+  for (; d < 60; d += 0.25){ const el = klem(orb.el, 0.7, 1.3), c = Math.cos(el), s = Math.sin(el); let ok = true; for (const [x, y, z] of [[-5.1, 0, 5.1], [-5.1, 1.4, -5.1], [-5.1, 1.4, 5.1]]){ const diep = d - (y*s + z*c), hoog = y*c - z*s; if (Math.abs(x)/diep > ta*0.98 || Math.abs(hoog)/diep > t*(w < h ? 0.7 : 0.86)) ok = false; } if (ok) break; } orb.d = d; }
+addEventListener('resize', pas);
+// wie het beeld blokkeert tijdens een close-up even verbergen
+function doorkijk(){ const aan = regieW > 0.25 && regie && regie.wie; for (const F of stukken.values()){ let z = true; if (aan && !regie.wie.includes(F)){ const p = F.g.position; for (const W of regie.wie){ const q = W.g.position, ax = cam.position.x, az = cam.position.z, dx = q.x - ax, dz = q.z - az, L = dx*dx + dz*dz || 1, t = klem(((p.x - ax)*dx + (p.z - az)*dz)/L, 0, 0.97); if (Math.hypot(p.x - ax - dx*t, p.z - az - dz*t) < 0.55) z = false; } } F.g.visible = z; } }
+
+// ================= schieten =================
+const HOOGTE = {Head:1.68, spine_03:1.35, pelvis:1.02, been:0.62, arm:1.35};
+function draaiNaar(F, x, z, duur = 0.22){ const van = F.g.rotation.y, doel = Math.atan2(x - F.g.position.x, z - F.g.position.z); let d = (doel - van)%(Math.PI*2); if (d > Math.PI) d -= Math.PI*2; if (d < -Math.PI) d += Math.PI*2; return tween(duur, u => F.g.rotation.y = van + d*zacht(u)); }
+// ---- kills bouwen op: hoe meer er gevallen zijn, hoe heftiger de combinatie ----
+// een stap: d = plek, z = kant, n = aantal kogels, i = tempo, af = stuk eraf, w = pauze erna
+const graad = nr => Math.min(5, 1 + Math.floor(nr/6));
+function recept(nr, W, r){ const g = graad(nr), z = r() < 0.5 ? 'l' : 'r', y = z === 'l' ? 'r' : 'l', L = [], bij = (n, min, max, gew, st) => { if (g >= min && g <= max) L.push([n, gew, st]); }, au = W.s === 'auto', sh = W.s === 'shot', borst = (n, w) => ({d:'spine_03', n, i:au ? 0.09 : 0.24, w}), kop = af => ({d:'Head', n:1, af, w:0});
+  bij('lijf', 1, 2, 3, [borst(sh ? 1 : au ? 4 : 3, 0)]); bij('kop', 1, 2, 2, [kop(false)]);
+  bij('lijf+kop', 2, 4, 3, [borst(sh ? 1 : au ? 3 : 2, 0.35), kop(g > 2)]); if (!sh) bij('been+kop', 2, 3, 2, [{d:'been', z, n:au ? 2 : 1, i:0.1, w:0.45}, kop(g > 2)]);
+  if (au) bij('doorzeven', 3, 5, 3, [borst(9 + g*2, 0)]); if (W.s === 'hand') bij('snel leeg', 3, 5, 2, [{d:'spine_03', n:7, i:0.11, w:0.2}, kop(false)]);
+  if (!sh) bij('armen+kop', 3, 5, 4, [{d:'arm', z, n:au ? 2 : 1, i:0.1, af:true, w:0.5}, {d:'arm', z:y, n:au ? 2 : 1, i:0.1, af:true, w:0.55}, kop(true)]);
+  if (sh) bij('arm+kop', 3, 4, 2, [{d:'arm', z, n:1, af:true, w:0.7}, kop(true)]), bij('benen+kop', 3, 5, 6, [{d:'been', z, n:1, af:true, w:0.85}, {d:'been', z:y, n:1, af:true, w:0.85}, kop(true)]);
+  let t = r()*L.reduce((s, x) => s + x[1], 0); for (const x of L){ t -= x[1]; if (t <= 0) return {naam:x[0], st:x[2]}; } return {naam:L[0][0], st:L[0][2]}; }
+function raak(Y, t, st, dir, k, r, gel, val, eerste = true){ const z = st.z || (r() < 0.5 ? 'l' : 'r'), zij = V(-dir.z, 0, dir.x).multiplyScalar((r() - 0.5)*2), sto = (n, m, up = 0) => [n, dir.clone().multiplyScalar(m).addScaledVector(zij, 0.7).add(V(0, up, 0)).multiplyScalar(0.6 + k*0.45)], bot = {been:'calf_' + z, arm:'lowerarm_' + z}[st.d] || st.d, p = Y.botPlek(bot, t.g, V()); if (st.d === 'Head') p.y += 0.07;
+  t.bloed(p, dir, st.d === 'Head' ? 40 : 18, 1); t.bloed(p, dir.clone().negate(), 6, 0.6); if (gel){ klank('punch_heavy_00' + (r()*3|0), 0.7, 0.75 + r()*0.2); if (eerste && Y.man && st.d !== 'Head') klank('p_' + [1, 3, 5, 7, 9, 11][r()*6|0], 0.55, 0.95 + r()*0.1); }
+  const stoot = {Head:[sto('Head', 5.5, 0.8), sto('spine_03', 1.6)], spine_03:[sto('spine_03', 5, 0.7), sto('pelvis', 2.4, 0.4), sto('Head', 1.5)], pelvis:[sto('pelvis', 4.6, 0.3), sto('spine_03', -0.6)], been:[sto('calf_' + z, 4, 0.5), sto('spine_03', -1)], arm:[sto('upperarm_' + z, 6, 0.5), sto('spine_03', 1.6)]}[st.d];
+  if (st.af){ const deel = st.d === 'Head' ? 'kop' : st.d + '_' + z, u = Y.knip(deel, t.g, deel !== 'kop'); if (u){ if (u.o) t.gooi(u.o, dir, 0.7 + k*0.3); t.bloed(u.p, dir, 34, 1.15); t.bloed(u.p, V(0, 1, 0), 16, 1); if (deel === 'kop') for (let i = 0; i < 16; i++) t.dr.push({p:p.clone(), v:dir.clone().multiplyScalar(1 + r()*2.5).add(V((r() - 0.5)*2.6, 1 + r()*2, (r() - 0.5)*2.6)), r:0.01 + r()*0.018, spat:true}); lekt(Y, t, deel === 'kop' ? 'neck_01' : st.d === 'arm' ? 'spine_03' : 'pelvis'); if (st.d === 'been') val = true; } }
+  if (Y.rag){ Y.duw(bot, dir.clone().multiplyScalar((st.d === 'Head' ? 1.1 : 0.7)*Math.min(k, 1.6))); return; }
+  if (val){ if (k > 2 && st.d !== 'been') stoot.push(sto('spine_03', 2.4, 1.1), sto('pelvis', 2, 1)); Y.val(t.g, stoot); dood(Y, t); return; }
+  const as = V(dir.z, 0, -dir.x).applyQuaternion(Y.g.getWorldQuaternion(Q()).invert().multiply(t.g.getWorldQuaternion(Q()))); Y.schrikAs.copy(as).add(V(0, st.z === 'l' ? 0.8 : st.z ? -0.8 : (r() - 0.5), 0)).normalize(); Y.schrik = Math.min(0.75, Y.schrik + 0.16 + k*0.13); }
+function lekt(Y, t, bot){ (async () => { for (let i = 0; i < 14; i++){ await wacht(0.07); if (!Y.g.parent) return; t.bloed(Y.botPlek(bot, t.g, V()), V((Math.random() - 0.5), 0.5, (Math.random() - 0.5)), 3, 0.55); } })(); }
+function dood(Y, t){ wacht(1.1).then(() => { if (!Y.g.parent) return; const p = Y.botPlek('spine_03', t.g, V()); t.vlek(p.x, p.z, 0.75 + Math.random()*0.4, 2.2); }); }
+// A schiet Y neer volgens het recept. o: {r, st, langzaam, gel, leeft}
+async function schiet(A, Y, t, o){ const {r, st} = o, W = WAPEN[A.wapen], b = Y.g.position, dir = b.clone().sub(A.g.position).setY(0).normalize();
+  A.actief = Y.actief = true; if (o.langzaam || st.some(q => q.af)){ A.detail(o.langzaam); Y.detail(true); }
+  const mik = q => { const bot = {been:'calf_' + q.z, arm:'lowerarm_' + q.z}[q.d] || q.d, w = Y.rag ? t.g.localToWorld(Y.botPlek(bot, t.g, V())) : t.g.localToWorld(b.clone().setY(HOOGTE[q.d]*MAAT*Y.g.scale.x + 0.09)); A.doelP.copy(A.lijf.worldToLocal(w.clone())); return t.g.worldToLocal(w); };
+  mik(st[0]); await draaiNaar(A, b.x, b.z); mik(st[0]); A.richtDoel = 1; await wacht(o.langzaam ? 0.5 : 0.32); let schot = 0;
+  for (let si = 0; si < st.length; si++){ const q = st[si], eind = si === st.length - 1 && !o.leeft, traagNu = o.langzaam && (si === 0 || eind);
+    for (let i = 0; i < q.n; i++){ const p = mik(q), m = t.g.worldToLocal(A.mond(V())), laatste = i === q.n - 1; if (W.s === 'auto' || q.n > 4) p.add(V((r() - 0.5)*0.16, (r() - 0.5)*0.2, (r() - 0.5)*0.16)); A.kick = 1; t.flits(m, W.s === 'shot' ? 0.8 : 0.5);
+      if (o.gel) klank(W.snd + (schot%2 && BUF[W.snd + '2'] ? '2' : ''), 0.85, traagNu && i === 0 ? 0.6 : 0.95 + r()*0.1); schot++;
+      if (traagNu && i === 0){ traag = traagDoel = 0.12; const ko = Array.from({length:W.hagel || 1}, () => { const k = new T.Mesh(kogelG, kogelM); k.off = V((r() - 0.5)*0.16, (r() - 0.5)*0.16, (r() - 0.5)*0.16).multiplyScalar(W.hagel ? 1 : 0); k.scale.setScalar(W.hagel ? 0.4 : 0.9); t.g.add(k); return k; });
+        await tween(klem(m.distanceTo(p)*0.045, 0.1, 0.24), u => { for (const k of ko){ k.position.lerpVectors(m, p, u).addScaledVector(k.off, u); k.lookAt(t.g.localToWorld(p.clone().add(k.off))); } }); ko.forEach(k => k.removeFromParent()); wacht(0.11).then(() => traagDoel = eind ? 0.35 : 0.75); }
+      else t.spoor(m, p);
+      raak(Y, t, {...q, af:q.af && laatste}, dir, q.n > 4 ? 0.7 : W.k, r, o.gel, eind && (laatste || (q.n > 5 && i > q.n*0.55)), i === 0);
+      if (!laatste) await wacht(q.i || 0.12); }
+    if (q.w) await wacht(q.w); if (W.s === 'shot' && si < st.length - 1) await wacht(0.15); }
+  await wacht(o.leeft ? 0.25 : o.langzaam ? 0.7 : 0.35); if (o.langzaam) traagDoel = 1; A.richtDoel = 0; wacht(0.5).then(() => { A.actief = false; A.detail(false); }); }
+
+// close-up: drie vaste camerastandpunten, gekozen met het toeval van de zet
+function closeUp(A, Y, r){ const a = A.g.position.clone(), b = Y.g.position.clone(), d = b.clone().sub(a), L = d.length(); d.normalize(); const zij = V(-d.z, 0, d.x).multiplyScalar(r() < 0.5 ? 1 : -1), mid = a.clone().lerp(b, 0.5), type = r()*3|0, sm = cam.aspect < 1 ? 1.55 : 1;
+  film((t, p, l) => { if (type === 0){ p.copy(mid).addScaledVector(zij, (L*0.75 + 1.5)*sm).addScaledVector(d, -0.3 + t*0.12); p.y = 1.15 + 0.2*sm; l.copy(mid).setY(0.75); }
+    else if (type === 1){ p.copy(a).addScaledVector(d, -1.25*sm).addScaledVector(zij, 0.55); p.y = 1.65; l.copy(b).setY(0.8); }
+    else { p.copy(b).addScaledVector(d, 0.75*sm).addScaledVector(zij, 1.75*sm); p.y = 1.0; l.copy(b).lerp(a, 0.35).setY(0.8); } }); if (regie){ regie.wie = [A, Y]; const f0 = regie.f, w = V(); regie.f = (t, p, l) => { f0(t, p, l); if (Y.rag){ Y.botPlek('pelvis', bordT.g, w); volg.lerp(w, 0.08); l.lerp(volg, 0.6); } else volg.copy(l); }; } }
+const volg = V();
+
+// ---- steun van buiten: voertuig, helikopter of straaljager ----
+async function steun(soort, k, Y, r, ernst = 1){ const b = Y.g.position.clone(), s = b.x > 0 || (b.x === 0 && r() < 0.5) ? 1 : -1, t = bordT, g = new T.Group(); let gel = null; Y.actief = true;
+  const zien = r() < 0.6; if (zien) film((q, p, l) => { const w = cam.aspect < 1 ? 1.5 : 1; if (soort === 'jet'){ p.set(b.x - s*3.4*w, 1.5, b.z + kantDraai*5.4*w); l.set(b.x, 2.3, b.z); } else { p.set(b.x - s*2.6*w, 3.1*w, b.z + kantDraai*4.6*w); l.set(b.x + s*(soort === 'auto' ? 1.4 : 0.6), soort === 'auto' ? 0.6 : 1.8, b.z); } }); if (regie) regie.wie = [Y];
+  const mg = async (van, n) => { const dir = b.clone().sub(van.clone().setY(0)).setY(0).normalize(); for (let i = 0; i < n; i++){ const m = van.clone(), p = Y.rag ? Y.botPlek('spine_03', t.g, V()) : b.clone().setY(0.9); p.add(V((r() - 0.5)*0.3, (r() - 0.5)*0.3, (r() - 0.5)*0.3)); t.flits(m, 0.8); t.spoor(m, p); klank('ak' + (i%2 ? '2' : ''), 0.8, 0.72); if (i > 0) raak(Y, t, {d:['spine_03', 'Head', 'pelvis'][r()*3|0]}, dir, 1.2, r, true, i > 3, i === 1); await wacht(0.09); } };
+  const bom = p => { t.knal(p, 1.25); boem(1); schok = 1; const st = ['pelvis', 'spine_03', 'Head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'].map(n => [n, V((r() - 0.5)*5, 5 + r()*2.5, (r() - 0.5)*5)]); t.bloed(b.clone().setY(0.7), V(0, 1, 0), 60, 1.3); Y.detail(true); for (const q of ['been_l', 'arm_r', 'been_r', 'arm_l']) if (r() < 0.2 + ernst*0.12){ const u = Y.knip(q, t.g); if (u && u.o) t.gooi(u.o, V(r() - 0.5, 0.8, r() - 0.5), 2); } if (Y.rag) st.forEach(q => Y.duw(...q)); else Y.val(t.g, st); dood(Y, t); };
+  try {
+    if (soort === 'auto'){ const tank = k === -1 && r() < 0.4, m = await laadDing(tank ? 'tank' : k === 1 ? 'pickup' : 'scout', tank ? 4.6 : 3.7); g.add(m); let mond = V(0, 1.42, 2.35);
+      if (!tank){ const p = await laadDing('tripod', 1.35); p.position.set(0, k === 1 ? 0.8 : 0.72, -0.95); g.add(p); const F = maakStuk(k === 1 ? 'male05' : 'soldaat3', k, 'pistol-1'); F.schijf.removeFromParent(); F.W.visible = false; F.g.rotation.y = 0; F.g.position.set(0, k === 1 ? 0.66 : 0.55, -1.5); F.richt = F.richtDoel = 1; F.werk(0.1); g.add(F.g); g.F = F; mond = V(0, k === 1 ? 1.62 : 1.54, -0.2); }
+      const x0 = s*(inVR() ? 11 : 17), x1 = s*(5 + 2.1); g.position.set(x0, 0, b.z); g.rotation.y = -s*Math.PI/2; tafel.add(g); gel = klank('motor_rij', 0.6, 0.9, {lus:true});
+      await tween(1.25, u => { g.position.x = x0 + (x1 - x0)*(1 - (1 - u)**2.2); if (inVR()) g.scale.setScalar(Math.min(1, u*4 + 0.01)); }); if (gel) gel.s.playbackRate.value = 0.6; await wacht(0.2); g.updateMatrixWorld(true); const van = tafel.worldToLocal(g.localToWorld(mond.clone()));
+      if (tank){ const p0 = g.position.x; t.flits(van, 2.2); boem(0.8); t.spoor(van, b.clone().setY(0.5), 0.07); tween(0.35, u => g.position.x = p0 + s*0.25*Math.sin(u*Math.PI)); await wacht(0.07); bom(b.clone()); } else await mg(van, 9);
+      await wacht(0.9); if (gel){ gel.s.playbackRate.value = 0.85; } (async () => { await tween(1.4, u => { g.position.x = x1 + (x0 - x1)*u*u; if (inVR()) g.scale.setScalar(Math.max(0.01, Math.min(1, (1 - u)*4))); }); if (gel) gel.stop(); if (g.F) g.F.weg(); g.removeFromParent(); })(); }
+    else if (soort === 'heli'){ const m = await laadDing('viper', 5.6), rot = m.getObjectByName('rotor'); g.add(m); tafel.add(g); gel = heliGeluid(); const h = V(b.x + s*3.6, 3.6, b.z - kantDraai*0.6), van = V(s*17, 6.5, b.z - 7), weg = V(-s*18, 8, b.z + 5), yaw = Math.atan2(b.x - h.x, b.z - h.z); let klaar = false; const draai = () => tween(0.5, (u, q) => { if (rot) rot.rotation.y += q*30; }).then(() => klaar || draai()); draai();
+      await tween(1.7, u => { const e = 1 - (1 - u)**2.4; g.position.lerpVectors(van, h, e); g.rotation.set(0.32*(1 - e) + 0.2*e, yaw, 0, 'YXZ'); }); g.updateMatrixWorld(true); await mg(tafel.worldToLocal(g.localToWorld(V(0, -0.5, 2.2))), 10); await wacht(0.6);
+      (async () => { await tween(2, u => { const e = u*u; g.position.lerpVectors(h, weg, e); g.rotation.set(0.2 + 0.2*u, yaw, s*0.4*Math.sin(u*Math.PI), 'YXZ'); }); klaar = true; if (gel) gel.stop(); g.removeFromParent(); })(); }
+    else { const m = await laadDing('jet', 4.6), rz = k === 1 ? -1 : 1; g.add(m); g.rotation.y = rz === 1 ? 0 : Math.PI; tafel.add(g); const H = 5.2, sn = 20; klank('ruis', 0.9, 0.9, {laag:500, naar:5000, duur:2.4}); const bo = new T.Mesh(new T.CapsuleGeometry(0.1, 0.42, 4, 10).rotateX(Math.PI/2), new T.MeshLambertMaterial({color:0x3f4a35})); bo.visible = false; tafel.add(bo); let raakt = false; const val = 0.62, los = 1.5 - val;
+      await tween(1.5, u => { const q = u*1.5; g.position.set(b.x, H, b.z + rz*(q - 1.42)*sn); if (q > los){ const e = (q - los)/val; bo.visible = true; bo.position.set(b.x, H - 0.4 - (H - 0.6)*e*e, b.z - rz*(1 - e)*3.2); bo.rotation.x = rz*e*1.1; } }); bo.removeFromParent(); bom(b.clone());
+      (async () => { await tween(1.1, u => g.position.set(b.x, H + u*u*4, b.z + rz*(0.08 + u*1.1)*sn)); g.removeFromParent(); })(); await wacht(0.9); }
+  } catch(e){ console.warn('steun', e); if (gel) gel.stop(); g.removeFromParent(); if (!Y.rag) raak(Y, t, {d:'spine_03'}, V(-s, 0, 0), 1.5, r, true, true); }
+  await wacht(0.35); filmUit(); }
+
+// ================= een zet laten zien (bij beide spelers hetzelfde: het toeval reist mee als zaadje) =================
+const loopNaar = async (F, i) => { const a = F.g.position.clone(), b = V(X(i), 0, Z(i)), d = a.distanceTo(b); F.actief = true; F.ren = d > 2; await draaiNaar(F, b.x, b.z, 0.14); F.loopDoel = 1; await tween(d/(F.ren ? 3.6 : 2.1), u => F.g.position.lerpVectors(a, b, u)); F.loopDoel = 0; await draaiNaar(F, b.x, b.z + (F.kant === 1 ? -1 : 1), 0.2); wacht(0.4).then(() => F.actief = false); };
+let loper = null, proefSoort = null, proefRecept = null;
+async function toonZet(z, zaad, k, rest){ const r = rng(zaad), M = loper = stukken.get(z.v); stukken.delete(z.v); let hier = z.v, nr = 40 - [...partij.b].filter(x => x).length - z.sl.length; const doden = [];
+  for (let i = 1; i < z.pad.length; i++){ const v = z.sl[i - 1]; if (v !== undefined){ const Y = stukken.get(v), staand = [...stukken.keys(), hier], laatste = rest === 0 && i === z.sl.length, dobbel = r(), g = graad(nr);
+      const kan = staand.filter(q => q === hier || stukken.get(q)?.kant === k).filter(q => vrijZicht(q, v, staand)), wie = kan[r()*kan.length|0] ?? hier, A = wie === hier ? M : stukken.get(wie), sub = rng(r()*4e9|0), rec = recept(nr, WAPEN[A.wapen], sub), cine = proefSoort === 'zoom' || (!proefSoort && (sub() < 0.2 + g*0.07 || laatste || Y.dam));
+      // hulp van buiten vanaf graad 2; vanaf graad 3 ook als afmaker nadat de schutter zelf al geraakt heeft
+      const hulp = proefSoort ? {auto:'auto', heli:'heli', jet:'jet', combi:'jet'}[proefSoort] : g >= 2 && dobbel < 0.1 + g*0.03 ? ['auto', 'heli', 'jet'][sub()*3|0] : null, combi = proefSoort === 'combi' || (hulp && !proefSoort && g >= 3 && sub() < 0.55);
+      if (proefRecept) rec.st = proefRecept; stukken.delete(v); lijken.push(Y); doden.push(Y); nr++;
+      if (hulp){ if (combi) await schiet(A, Y, bordT, {r:sub, st:[{d:'spine_03', n:WAPEN[A.wapen].s === 'shot' ? 1 : 3, i:0.16, w:0}], gel:true, leeft:true}); await steun(hulp, k, Y, sub, g); }
+      else if (cine){ const vr = inVR(); closeUp(A, Y, sub); if (!vr) await wacht(0.3); const zd = sub()*4e9|0, taken = [schiet(A, Y, bordT, {r:rng(zd), st:rec.st, langzaam:true, gel:true})]; if (vr) taken.push(opPodium(A, Y, rng(zd), rec.st)); await Promise.all(taken); await wacht(0.15); filmUit(); }
+      else await schiet(A, Y, bordT, {r:sub, st:rec.st, gel:true});
+      traagDoel = 1; if (A !== M) draaiNaar(A, A.g.position.x, A.g.position.z + (A.kant === 1 ? -1 : 1), 0.4); }
+    await loopNaar(M, z.pad[i]); hier = z.pad[i]; }
+  stukken.set(z.n, M); loper = null; if (Math.abs(partij.b[z.n]) === 2 && !M.dam){ bordT.sprite(gloedT, true, M.g.position.clone().setY(0.6), 0.5, 2.6, 0.5); maakDam(M); }
+  haast = 1; if (doden.length) wacht(1.2).then(async () => { doden.forEach(Y => Y.zak = true); await tween(1, (u, s) => doden.forEach(Y => { Y.g.position.y -= s*0.6; Y.W.position.y -= s*0.5; Y.brok.forEach(o => o.position.y -= s*0.4); })); doden.forEach(Y => { Y.weg(); lijken = lijken.filter(q => q !== Y); }); }); }
+// VR: schutter en slachtoffer groot boven het bord
+async function opPodium(A, Y, r, st){ const a = maakStuk(A.model, A.kant, A.wapen, A.dam), y = maakStuk(Y.model, Y.kant, Y.wapen, Y.dam), h = Math.atan2(Y.g.position.x - A.g.position.x, Y.g.position.z - A.g.position.z); podium.add(a.g, y.g); a.g.position.set(-0.75, 0, 0); y.g.position.set(0.75, 0, 0); a.g.rotation.y = Math.PI/2; y.g.rotation.y = -Math.PI/2; podium.rotation.y = -tafel.rotation.y; podium.visible = true; podFig.push(a, y); podium.updateMatrixWorld(true);
+  tween(0.06, u => podium.scale.setScalar(0.3 + 2.4*u)); await schiet(a, y, podT, {r, st, langzaam:true, gel:false}); await wacht(0.3); podium.visible = false; podFig.length = 0; a.weg(); y.weg(); podT.leeg(); }
+const podFig = [];
+
+// ================= spelverloop =================
+let fase = 'start', opties = false, code = '', lijn = null, fout = '', bezig = false, gedaan = 0, partijNr = 0, keus = null, kandidaten = [], proef = null, invoer = '', tafelH = +(bewaar('hoogte') || 0.78), wijzig = true;
+const mijn = () => proef ? partij.beurt : kant, aanZet = () => fase === 'spel' && !partij.uitslag && !bezig && !opties && partij.beurt === mijn();
+function nieuwePartij(){ partij = new Partij(); gedaan = 0; keus = null; kandidaten = []; plaats((+code || 5)*31 + partijNr); teken(); }
+function startSpel(c, k){ code = c; kant = k === 'w' ? 1 : -1; bewaar('code', c); fase = 'wacht'; opties = false; fout = ''; partijNr = 0; zetKant(); lijn && lijn.sluit(); lijn = new Net.Lijn(c, k, bij); history.replaceState(null, '', location.pathname + '?c=' + c + (lokaalQ || '')); wijzig = true; }
+const lokaalQ = (() => { const d = new URLSearchParams(location.search).get('db'); return d ? '&db=' + encodeURIComponent(d) : ''; })();
+function zetKant(){ kantDraai = kant; orb.az = kant === 1 ? 0 : Math.PI; tafelStand(); pas(); }
+function bij(s){ wijzig = true; if (!s || !s.id) return; if (s.p !== partijNr){ partijNr = s.p; nieuwePartij(); } if (s.id.w && s.id.z && fase === 'wacht') fase = 'spel';
+  const rv = s.rv && s.rv[partijNr]; if (rv && rv.w && rv.z && s.p === partijNr && lijn.volg !== partijNr){ lijn.volg = partijNr; lijn.stuur('p', partijNr + 1); }
+  const op = s.op && s.op[partijNr]; if (op && !partij.uitslag) { partij.uitslag = {win:op === 'w' ? -1 : 1, op:true}; keus = null; teken(); }
+  verwerk(); }
+const sleutel = n => 'm' + String(n).padStart(4, '0');
+async function verwerk(){ if (bezig || !lijn || !lijn.s || fase === 'start') return; const nr = partijNr, pak = () => { const m = lijn && lijn.s && lijn.s.z && lijn.s.z[nr]; return m && m[sleutel(partij.n)]; }; if (!pak()) return; bezig = true; wijzig = true;
+  // na herladen: oude zetten direct op het bord, alleen de laatste laten zien
+  const alles = lijn.s.z[nr]; let sprong = false; while (alles[sleutel(partij.n + 2)]){ const m = pak(), z = m && partij.zoek(m.v, m.n, m.p); if (!z) break; partij.zet(z); sprong = true; } if (sprong) plaats((+code || 5)*31 + partijNr);
+  while (partijNr === nr && pak()){ const m = pak(), z = partij.zoek(m.v, m.n, m.p); if (!z){ fout = 'De partij loopt niet gelijk. Laad de pagina opnieuw.'; break; } await uitvoeren(z, m.s); }
+  bezig = false; wijzig = true; teken(); if (partijNr !== nr || pak()) verwerk(); }
+async function uitvoeren(z, zaad){ const k = partij.beurt; if (partij.uitslag && !partij.uitslag.op) return; const op = partij.uitslag; partij.zet(z); if (op) partij.uitslag = op; keus = null; laatste = z; teken(); wijzig = true; const rest = [...partij.b].filter(x => Math.sign(x) === -k).length; try { await toonZet(z, zaad, k, rest); } catch(e){ console.error(e); traagDoel = 1; filmUit(); plaats((+code || 5)*31 + partijNr); } wijzig = true; }
+let laatste = null;
+function doeZet(z){ const s = Math.random()*2**31|0; keus = null; kandidaten = []; teken();
+  if (proef){ bezig = true; uitvoeren(z, s).then(() => { bezig = false; teken(); }); return; }
+  const n = partij.n; lijn.s.z = lijn.s.z || {}; (lijn.s.z[partijNr] = lijn.s.z[partijNr] || {})[sleutel(n)] = {v:z.v, n:z.n, p:z.pad.join('.'), s}; lijn.stuur(`z/${partijNr}/${sleutel(n)}`, {v:z.v, n:z.n, p:z.pad.join('.'), s}); verwerk(); }
+function naarStart(){ if (lijn){ lijn.sluit(); lijn = null; } fase = 'start'; opties = false; fout = ''; code = ''; proef = null; partijNr = 0; history.replaceState(null, '', location.pathname + (lokaalQ ? '?' + lokaalQ.slice(1) : '')); if (!bezig) nieuwePartij(); wijzig = true; }
+
+// ---- aanwijzen: steen kiezen, dan het veld ----
+function tik(i, stuk){ if (haast === 1 && bezig && (regie || traag < 0.9)){ haast = 5; traagDoel = 1; filmUit(); return; } if (!aanZet() || i < 0) return;
+  if (keus !== null && !stuk || keus !== null && Math.sign(partij.b[i]) !== partij.beurt){ if (veldKeuze(i)) return; }
+  if (Math.sign(partij.b[i]) === partij.beurt){ const z = partij.zetten.filter(q => q.v === i); if (z.length){ keus = keus === i ? null : i; kandidaten = keus === null ? [] : z; } else { keus = null; kandidaten = []; fout = partij.zetten[0].sl.length ? 'Slaan is verplicht: kies een steen die oplicht' : 'Deze steen kan niet weg'; setTimeout(() => { fout = ''; wijzig = true; }, 2600); } } else { keus = null; kandidaten = []; } wijzig = true; teken(); }
+function veldKeuze(i){ let K = kandidaten.filter(z => z.n === i); if (!K.length) K = kandidaten.filter(z => z.pad.slice(1).includes(i)); if (!K.length) return false; if (K.length === 1){ doeZet(K[0]); return true; } kandidaten = K; tussen = true; fout = 'Er zijn meer routes: wijs ook een tussenveld aan'; setTimeout(() => { fout = ''; wijzig = true; }, 3200); wijzig = true; teken(); return true; }
+let tussen = false;
+// ---- markeringen ----
+const merkG = new T.RingGeometry(0.44, 0.5, 4, 1, Math.PI/4).scale(0.97, 0.97, 1), veldG = new T.PlaneGeometry(0.98, 0.98), kringG = new T.RingGeometry(0.45, 0.56, 36), merkM = {kan:new T.MeshBasicMaterial({color:0xfff0b8, transparent:true, opacity:0.75, depthWrite:false}), kies:new T.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95, depthWrite:false}), doel:new T.MeshBasicMaterial({color:0x7dff8a, transparent:true, opacity:0.5, depthWrite:false}), laatst:new T.MeshBasicMaterial({color:0xffd75e, transparent:true, opacity:0.22, depthWrite:false})}, merken = new T.Group(); tafel.add(merken);
+function teken(){ merken.clear(); const zet = (i, g, m) => { const o = new T.Mesh(g, m); o.rotation.x = -Math.PI/2; o.position.set(X(i), 0.014, Z(i)); o.renderOrder = 2; merken.add(o); }; if (laatste && partij.n){ zet(laatste.v, veldG, merkM.laatst); zet(laatste.n, veldG, merkM.laatst); }
+  if (!aanZet()) return; if (keus === null){ tussen = false; for (const i of new Set(partij.zetten.map(z => z.v))) zet(i, kringG, merkM.kan); } else { zet(keus, kringG, merkM.kies); const L = new Set(); if (tussen){ let p = 1; while (kandidaten.every(z => z.pad[p] === kandidaten[0].pad[p]) && p < 20) p++; kandidaten.forEach(z => L.add(z.pad[p])); } else kandidaten.forEach(z => L.add(z.n)); L.forEach(i => i !== undefined && zet(i, veldG, merkM.doel)); } }
+
+// ================= scherm: één beschrijving, gebruikt door zowel de pagina als het VR-paneel =================
+const rond = (o, nuK) => { const k = Object.keys(o); return k[(k.indexOf(nuK) + 1)%k.length]; };
+const uiterlijk = () => [{t:'Ondergrond: ' + grond, f:() => { grond = rond(GROND, grond); bewaar('grond', grond); zetGrond(); }}, {t:'Lucht: ' + lucht, f:() => { lucht = rond(LUCHT, lucht); bewaar('lucht', lucht); zetLucht(); }}, {t:'Geluid: ' + (stil ? 'uit' : 'aan'), f:() => { stil = !stil; bewaar('stil', stil ? '1' : '0'); if (uitG) uitG.gain.value = stil ? 0 : 0.8; }}, ...(inVR() ? [{t:'Tafel hoger', k:'half', f:() => hoogte(0.05)}, {t:'Tafel lager', k:'half', f:() => hoogte(-0.05)}] : [])];
+const vrKnop = () => vrKan && !inVR() ? [{t:'Start VR', f:startVR}] : inVR() ? [{t:'VR stoppen', f:() => R.xr.getSession().end()}] : [];
+let vrKan = false, netBezig = false;
+async function net(f){ if (netBezig) return; netBezig = true; fout = 'Verbinden...'; wijzig = true; try { fout = ''; await f(); } catch(e){ console.warn(e); fout = 'Geen verbinding. Probeer het opnieuw.'; } netBezig = false; wijzig = true; }
+const maak = k => net(async () => startSpel(await Net.maak(k), k)), mee = c => net(async () => { const r = await Net.doeMee(c); if (r.fout){ fout = r.fout; invoer = ''; if (bewaar('code') === c) bewaar('code', ''); } else startSpel(c, r.kant); });
+const link = () => location.origin + location.pathname + '?c=' + code + (lokaalQ || '');
+async function deel(){ const d = {title:'Checkers', text:'Speel dammen tegen mij. Code: ' + code, url:link()}; try { if (navigator.share) return await navigator.share(d); await navigator.clipboard.writeText(d.url); fout = 'Link gekopieerd'; } catch(e){ if (e.name !== 'AbortError') fout = link(); } wijzig = true; }
+const tel = k => [...partij.b].filter(x => Math.sign(x) === k).length;
+function stand(){ const w = kant === 1 ? 'burgers' : 'militairen'; let t, s = `${tel(1)} burgers, ${tel(-1)} militairen`; if (partij.uitslag) t = 'Partij afgelopen'; else if (lijn && !lijn.ok) t = 'Geen verbinding, ik probeer het opnieuw'; else if (partij.beurt === mijn()) t = bezig ? 'Even kijken...' : partij.zetten[0].sl.length ? 'Jij bent, je moet slaan' : 'Jij bent aan zet'; else t = wegTijd() ? 'Tegenstander is even weg' : 'De ander is aan zet'; if (fout) s = fout; else if (!proef) s = `Jij speelt ${w}. ` + s; return {t, s, k:partij.beurt === 1 ? 'w' : 'z'}; }
+function wegTijd(){ const h = lijn && lijn.s && lijn.s.hb; if (!h) return false; const a = h[kant === 1 ? 'w' : 'z'], b = h[kant === 1 ? 'z' : 'w']; return a && b && a - b > 40000; }
+function scherm(){ if (geladen < 1) return {h:'Checkers', p:'Figuren laden: ' + Math.round(geladen*100) + '%', k:[]};
+  if (opties) return {h:'Opties', p:fase === 'spel' ? 'Code van dit spel: ' + code : '', k:[...uiterlijk(), ...(fase === 'spel' ? vrKnop() : []), ...(fase === 'spel' && !partij.uitslag && lijn ? [{t:'Opgeven', f:() => { lijn.stuur('op/' + partijNr, kant === 1 ? 'w' : 'z'); opties = false; }}] : []), ...(fase === 'spel' ? [{t:'Spel verlaten', f:naarStart}] : []), {t:'Terug', k:'hoofd', f:() => { opties = false; teken(); }}]};
+  if (fase === 'start'){ const c = bewaar('code'); return {h:'Checkers', p:fout || 'Burgers tegen militairen. Een geslagen steen wordt neergeschoten.', k:[{t:'Nieuw spel als burgers', k:'w', f:() => maak('w')}, {t:'Nieuw spel als militairen', k:'z', f:() => maak('z')}, {t:'Meedoen met een code', k:'hoofd', f:() => { fase = 'code'; invoer = ''; fout = ''; }}, ...(c ? [{t:'Verder met spel ' + c, f:() => mee(c)}] : []), ...vrKnop(), {t:'Opties', f:() => opties = true}]}; }
+  if (fase === 'code') return {h:'Meedoen', p:fout || 'Vul de code van 4 cijfers in.', g:invoer.padEnd(4, '_'), k:[...'123456789'].map(n => ({t:n, k:'derde', f:() => cijfer(n)})).concat([{t:'Terug', k:'derde', f:() => { fase = 'start'; fout = ''; }}, {t:'0', k:'derde', f:() => cijfer('0')}, {t:'Wis', k:'derde', f:() => { invoer = invoer.slice(0, -1); fout = ''; }}])};
+  if (fase === 'wacht') return {h:'Wachten', p:fout || 'Geef deze code of de link aan je tegenstander. Het spel start zodra die meedoet.', g:code, k:[...(inVR() ? [] : [{t:'Stuur de link', k:'hoofd', f:deel}]), ...vrKnop(), {t:'Opties', f:() => opties = true}, {t:'Annuleren', f:naarStart}]};
+  if (partij.uitslag && !bezig){ const u = partij.uitslag, rv = lijn && lijn.s && lijn.s.rv && lijn.s.rv[partijNr], ik = kant === 1 ? 'w' : 'z', zij = kant === 1 ? 'z' : 'w'; return {h:u.win === 0 ? 'Remise' : proef ? (u.win === 1 ? 'Burgers winnen' : 'Militairen winnen') : u.win === kant ? 'Gewonnen' : 'Verloren', p:u.op ? (u.win === kant ? 'De ander heeft opgegeven.' : 'Je hebt opgegeven.') : rv && rv[zij] && !rv[ik] ? 'De ander wil nog een potje.' : `${tel(1)} burgers en ${tel(-1)} militairen over.`, k:[rv && rv[ik] ? {t:'Wachten op de ander...', f:() => {}} : {t:'Nog een potje', k:'hoofd', f:() => { if (proef){ partijNr++; nieuwePartij(); } else lijn.stuur(`rv/${partijNr}/${ik}`, true); }}, {t:'Naar het begin', f:naarStart}]}; }
+  return null; }
+function cijfer(n){ if (invoer.length < 4) invoer += n; if (invoer.length === 4) mee(invoer); }
+let domWas = '';
+function toon(){ const s = scherm(), st = stand(), vol = JSON.stringify([s, fase, st, inVR()]); if (vol === domWas) return; domWas = vol; $('#paneel').hidden = !s; $('#balk').hidden = fase !== 'spel' || (!!s && opties); const b = $('#stand'); b.className = st.k; b.children[0].textContent = st.t; b.children[1].textContent = st.s;
+  if (s){ $('#paneel h1').textContent = s.h; $('#paneel p').textContent = s.p; $('#paneel p').hidden = !s.p; $('#paneel .groot').textContent = s.g || ''; $('#paneel .groot').hidden = !s.g; $('#knop').replaceChildren(...s.k.map(k => { const e = document.createElement('button'); e.textContent = k.t; e.className = k.k || ''; e.onclick = () => { geluidAan(); k.f(); wijzig = true; }; return e; })); } vrPaneel(s, st); }
+$('#opt').onclick = () => { geluidAan(); opties = true; keus = null; teken(); wijzig = true; };
+
+// ================= aanraken en muis =================
+const ray = new T.Raycaster(), vlak = new T.Plane(V(0, 1, 0), 0), vat = new T.Mesh(new T.CylinderGeometry(0.36, 0.42, 1.4, 10), new T.MeshBasicMaterial());
+function wijs(){ // straal → veld. Een geldig doelveld gaat voor op een figuur die er toevallig voor staat
+  tafel.updateMatrixWorld(true); const inv = tafel.matrixWorld.clone().invert(), l = ray.ray.clone().applyMatrix4(inv), p = l.intersectPlane(vlak, V()); let v = -1; if (p && Math.abs(p.x) < 5 && Math.abs(p.z) < 5) v = Math.floor(p.z + 5)*10 + Math.floor(p.x + 5);
+  if (keus !== null && v >= 0 && !partij.b[v] && kandidaten.some(z => z.pad.slice(1).includes(v))) return {v, stuk:false, p};
+  const r2 = new T.Raycaster(l.origin, l.direction.normalize()); let best = 1e9, wie = -1, pt = null; for (const [i, F] of stukken){ if (i < 0) continue; vat.position.copy(F.g.position).setY(0.7); vat.updateMatrixWorld(true); const h = r2.intersectObject(vat)[0]; if (!h) continue; const af = h.distance + (aanZet() && partij.zetten.some(z => z.v === i) ? 0 : 1000); if (af < best){ best = af; wie = i; pt = h.point; } }
+  return wie >= 0 ? {v:wie, stuk:true, p:pt} : {v, stuk:false, p}; }
+const vinger = new Map(); let sleep = 0, knijp = 0; const cv = $('#c');
+cv.addEventListener('pointerdown', e => { geluidAan(); vinger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (vinger.size === 1) sleep = 0; else { sleep = 99; knijp = 0; } cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { const f = vinger.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (vinger.size === 1){ sleep += Math.hypot(dx, dy); if (sleep > 9){ sleepOoit = true; orb.az -= dx*0.007; orb.el = klem(orb.el + dy*0.006, 0.3, 1.5); } } f.x = e.clientX; f.y = e.clientY; if (vinger.size === 2){ const [a, b] = [...vinger.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (knijp) orb.zoom = klem(orb.zoom*knijp/d, 0.3, 1.5); knijp = d; } });
+const los = e => { if (!vinger.delete(e.pointerId)) return; if (e.type === 'pointerup' && !vinger.size && sleep <= 9){ ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2), cam); const w = wijs(); tik(w.v, w.stuk); } }; cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los);
+cv.addEventListener('wheel', e => { orb.zoom = klem(orb.zoom*Math.exp(e.deltaY*0.001), 0.3, 1.5); e.preventDefault(); }, {passive:false});
+addEventListener('keydown', e => { if (fase === 'code' && !opties){ if (/^\d$/.test(e.key)) cijfer(e.key); else if (e.key === 'Backspace') invoer = invoer.slice(0, -1); wijzig = true; } });
+
+// ================= VR =================
+let schaal = 0.1, draai = 0;
+function tafelStand(){ if (inVR()){ tafel.scale.setScalar(schaal); tafel.position.set(0, tafelH, -0.92); tafel.rotation.y = draai + (kant === 1 ? 0 : Math.PI); vloer.position.y = 0; const h = tafelH - 0.5*schaal; poot.visible = true; poot.scale.set(schaal*8, h, schaal*8); poot.position.set(0, h/2, -0.92); } else { tafel.scale.setScalar(1); tafel.position.set(0, 0, 0); tafel.rotation.y = 0; vloer.position.y = -0.52; poot.visible = false; } tafel.updateMatrixWorld(true); }
+const hoogte = d => { tafelH = klem(tafelH + d, 0.4, 1.3); bewaar('hoogte', tafelH.toFixed(2)); tafelStand(); };
+async function startVR(){ try { const s = await navigator.xr.requestSession('immersive-vr', {requiredFeatures:['local-floor']}); await R.xr.setSession(s); } catch(e){ console.warn(e); fout = 'VR starten lukt niet op dit apparaat'; wijzig = true; } }
+R.xr.addEventListener('sessionstart', () => { zon.castShadow = false; filmUit(); regieW = 0; tafelStand(); wijzig = true; }); R.xr.addEventListener('sessionend', () => { zon.castShadow = !zuinig; podium.visible = false; tafelStand(); pas(); wijzig = true; });
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(o => { vrKan = o; wijzig = true; }).catch(() => {});
+// richtlijn 45 graden onder de lengteas van de controller, zoals in Step-forward
+const RICHT = 45*Math.PI/180, lijnG = new T.BufferGeometry().setFromPoints([V(), V(0, 0, -1)]), stipG = new T.SphereGeometry(0.008, 10, 8), hand = [0, 1].map(i => { const g = R.xr.getControllerGrip(i), c = R.xr.getController(i), p = new T.Group(); p.rotation.x = -RICHT; g.add(p); const l = new T.Line(lijnG, new T.LineBasicMaterial({color:0xff3a3a, transparent:true, opacity:0.75})), st = new T.Mesh(stipG, new T.MeshBasicMaterial({color:0xff3a3a})); p.add(l); st.visible = false; S.add(g, c, st); g.visible = false;
+  const h = {g, p, l, st, bron:null}; c.addEventListener('connected', e => h.bron = e.data); c.addEventListener('disconnected', () => { h.bron = null; st.visible = false; }); c.addEventListener('selectstart', () => { geluidAan(); mikVR(h); const k = h.op; if (!k) return; if (k.knop){ k.knop.f(); wijzig = true; toon(); } else if (k.veld) tik(k.veld.v, k.veld.stuk); }); return h; });
+const PC = document.createElement('canvas'); PC.width = 640; PC.height = 860; const PT = new T.CanvasTexture(PC); PT.colorSpace = T.SRGBColorSpace; const paneel = new T.Mesh(new T.PlaneGeometry(0.64, 0.86), new T.MeshBasicMaterial({map:PT, transparent:true, side:T.DoubleSide})); paneel.visible = false; S.add(paneel); let hok = [], hover = null, vrS = null;
+function vrPaneel(s, st){ vrS = [s, st]; paneel.visible = inVR(); if (!inVR()) return; const x = PC.getContext('2d'), F = (g, z) => `${g} ${z}px "Roboto Condensed","Arial Narrow",Arial,sans-serif`; x.clearRect(0, 0, 640, 860); hok = []; let y = 24;
+  const tekst = (t, z, kl, g = 500) => { x.font = F(g, z); x.fillStyle = kl; let r = ''; for (const w of t.split(' ')){ if (x.measureText(r + w).width > 576){ x.fillText(r, 32, y + z); y += z*1.2; r = ''; } r += w + ' '; } x.fillText(r, 32, y + z); y += z*1.35; };
+  const K = s ? s.k : [{t:'Opties', f:() => { opties = true; keus = null; teken(); }}]; 
+  if (s){ tekst(s.h.toUpperCase(), 56, '#e9dfca', 800); if (s.p) tekst(s.p, 28, '#a99f8b'); if (s.g) tekst(s.g.split('').join(' '), 90, '#e3b34a', 800); } else { x.fillStyle = st.k === 'w' ? '#e0662a' : '#4f8fc4'; x.fillRect(0, 0, 10, 330); tekst(st.t, 46, '#e9dfca', 800); tekst(st.s, 30, '#a99f8b'); } y += 12;
+  let kol = 0; const hg = K.some(k => k.k === 'derde') ? 84 : 68; for (const k of K){ const n = k.k === 'derde' ? 3 : k.k === 'half' ? 2 : 1, b = (576 - (n - 1)*10)/n, xx = 32 + kol*(b + 10); x.fillStyle = {w:'#e0662a', z:'#4f8fc4', hoofd:'#e9dfca'}[k.k] || '#37322a'; x.fillRect(xx, y, b, hg); if (hover === k.t){ x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(xx + 2, y + 2, b - 4, hg - 4); } x.fillStyle = {w:'#1a0d05', z:'#06121c', hoofd:'#14120f'}[k.k] || '#e9dfca'; x.font = F(700, 32); if (n === 3){ x.textAlign = 'center'; x.fillText(k.t, xx + b/2, y + hg/2 + 11); x.textAlign = 'left'; } else x.fillText(k.t, xx + 18, y + hg/2 + 11); hok.push({k, x:xx, y, w:b, h:hg}); if (++kol >= n){ kol = 0; y += hg + 10; } } if (kol) y += hg + 10; x.globalCompositeOperation = 'destination-over'; x.fillStyle = 'rgba(20,18,15,.93)'; x.fillRect(0, 0, 640, Math.min(860, y + 22)); x.globalCompositeOperation = 'source-over'; PT.needsUpdate = true;
+  if (s){ paneel.position.set(0, 1.45, -1.05); paneel.rotation.set(0, 0, 0); } else { paneel.position.set(-1.0, 1.2, -0.75); paneel.rotation.set(0, 0.85, 0); } paneel.updateMatrixWorld(true); }
+function mikVR(h){ h.op = null; if (!h.bron || !h.g.visible) { h.st.visible = false; return; } h.p.updateWorldMatrix(true, false); const o = V().setFromMatrixPosition(h.p.matrixWorld), d = V(0, 0, -1).applyQuaternion(h.p.getWorldQuaternion(Q())); ray.set(o, d); let L = 2.5; const pr = paneel.visible && ray.intersectObject(paneel)[0]; let pt = null;
+  if (pr){ L = pr.distance; pt = pr.point; const x = pr.uv.x*640, y = (1 - pr.uv.y)*860, k = hok.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); h.op = {knop:k ? k.k : null}; if (!k) h.op = null; }
+  else { const w = wijs(); if (w.p){ pt = tafel.localToWorld(w.p.clone()); L = pt.distanceTo(o); h.op = {veld:w}; } } h.l.scale.z = L; h.st.visible = !!pt; if (pt) h.st.position.copy(pt); }
+function vrTik(dt){ let hv = null; for (const h of hand){ mikVR(h); if (h.op && h.op.knop) hv = h.op.knop.t; const gp = h.bron && h.bron.gamepad, a = gp && gp.axes; if (a && a.length >= 4){ const jx = Math.abs(a[2]) > 0.25 ? a[2] : 0, jy = Math.abs(a[3]) > 0.4 ? a[3] : 0; if (jx || jy){ if (Math.abs(jx) > Math.abs(jy)) draai += jx*dt*1.6; else schaal = klem(schaal*Math.exp(-jy*dt*0.9), 0.05, 0.16); tafelStand(); } } } if (hv !== hover){ hover = hv; if (vrS) vrPaneel(...vrS); } }
+
+// ================= hoofdlus =================
+let vorig = 0, beurtF = 0, fpsT = 0, fpsN = 0, zuinig = false;
+function lus(t){ const dt = Math.min(0.05, (t - vorig)/1000 || 0.016); vorig = t; stap(dt); if (!inVR() && geladen === 1 && !document.hidden){ fpsT += dt; if (++fpsN === 120){ if (fpsT > 120/28 && !zuinig){ zuinig = true; R.setPixelRatio(Math.min(devicePixelRatio, 1.3)); zon.castShadow = false; pas(); } fpsT = fpsN = 0; } } }
+function stap(dt){ traag += (traagDoel - traag)*(1 - Math.exp(-dt*9)); const s = dt*traag*haast; nu += s; klok(s);
+  const L = [...new Set([...stukken.values(), ...lijken])]; if (loper) L.push(loper); const n = inVR() ? 8 : 4; beurtF++; L.forEach((F, i) => { F.dt += s; if (F.rag){ if (!F.zak) F.ragTik(s); F.dt = 0; } else if (F.actief || (i + beurtF)%n === 0){ F.werk(F.dt); F.dt = 0; } }); for (const F of podFig) F.rag ? F.ragTik(s) : F.werk(s);
+  bordT.tik(s); podT.tik(s); const pu = 0.5 + 0.5*Math.sin(performance.now()*0.005); merkM.doel.opacity = 0.3 + pu*0.35; merkM.kan.opacity = 0.45 + pu*0.4;
+  if (fase === 'start' && !vinger.size && !inVR()) orb.az += dt*0.06; camera(dt, s); koepel.position.copy(inVR() ? R.xr.getCamera().position : cam.position); if (inVR()) vrTik(dt); else doorkijk(); if (wijzig){ wijzig = false; toon(); } R.render(S, cam); }
+setInterval(() => wijzig = true, 5000);
+
+// ================= start =================
+(async () => { pas(); wijzig = true; R.setAnimationLoop(lus); zetGrond().catch(console.warn); zetLucht().catch(console.warn);
+  try { await laadBasis(); const n = [...BURGERS, ...MIL]; let k = 0; await Promise.all(n.map(async m => { modellen[m] = await laadModel(m); geladen = Math.min(0.99, ++k/n.length); wijzig = true; })); } catch(e){ console.error(e); $('#paneel p').textContent = 'Laden mislukt. Controleer je verbinding en laad de pagina opnieuw.'; return; }
+  nieuwePartij(); geladen = 1; wijzig = true; const q = new URLSearchParams(location.search), c = q.get('c'); if (q.has('proef')){ proef = true; fase = 'spel'; teken(); } else if (/^\d{4}$/.test(c || '')) mee(c);
+  // voertuigen alvast op de achtergrond, zodat ze straks meteen kunnen komen
+  for (const [d, l] of [['scout', 3.7], ['pickup', 3.7], ['tripod', 1.35], ['viper', 5.6], ['jet', 4.6], ['tank', 4.6]]) await laadDing(d, l).catch(() => {}); })();
+if (/^(localhost|127)/.test(location.hostname)) window.ck = {hand, get hok(){ return hok; }, T, R, S, cam, orb, tafel, get partij(){ return partij; }, set partij(p){ partij = p; }, get stukken(){ return stukken; }, get bezig(){ return bezig; }, get fase(){ return fase; }, get geladen(){ return geladen; }, doeZet, tik, stap, plaats, teken, set soort(s){ proefSoort = s; }, set st(s){ proefRecept = s; }, recept, graad, get lijn(){ return lijn; }, film, filmUit, get traag(){ return traag; }, get kandidaten(){ return kandidaten; }, tafelStand, set grond(g){ grond = g; zetGrond(); }, set lucht(l){ lucht = l; zetLucht(); }, stop(){ R.setAnimationLoop(null); }, pas, toon, zetKant(k){ kant = k; zetKant(); }};
+</script>
+</body>
+</html>
