@@ -44,7 +44,7 @@ const bewaar = (k, v) => { try { if (v === undefined) return localStorage.getIte
 const X = i => i%10 - 4.5, Z = i => (i/10|0) - 4.5;
 
 // ================= beeld =================
-const R = new T.WebGLRenderer({canvas:$('#c'), antialias:true, powerPreference:'high-performance'}); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor'); R.xr.setFoveation(0.6);
+let R; try { R = new T.WebGLRenderer({canvas:$('#c'), antialias:true, powerPreference:'high-performance'}); } catch(e){ $('#paneel h1').textContent = 'Checkers'; $('#paneel p').textContent = 'Deze browser kan geen 3D tonen (WebGL staat uit). Probeer een andere browser.'; throw e; } R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor'); R.xr.setFoveation(0.6);
 const S = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, 0.05, 400), tafel = new T.Group(), hemi = new T.HemisphereLight(0xffffff, 0x8a7a66, 1.5), zon = new T.DirectionalLight(0xffffff, 2.2); S.add(tafel, hemi, zon, zon.target, cam);
 zon.position.set(-7, 14, 6); zon.castShadow = true; zon.shadow.mapSize.set(2048, 2048); Object.assign(zon.shadow.camera, {left:-9, right:9, top:9, bottom:-9, near:1, far:40}); zon.shadow.bias = -0.0008; zon.shadow.normalBias = 0.02;
 const inVR = () => R.xr.isPresenting;
