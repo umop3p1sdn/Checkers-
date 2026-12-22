@@ -1,5 +1,8 @@
 # Versies
 
+## 8 (22 dec 2026)
+- Computer tegen computer: kijken naar een partij, na afloop start vanzelf een nieuwe
+
 ## 7 (22 dec 2026)
 - Nieuwe wapens: RPG, Desert Eagle, sniper met scope, en granaten
 - Hoofd gaat stap voor stap kapot (3 schoten) of ontploft in een klap
