@@ -1,5 +1,12 @@
 # Versies
 
+## 12 (23 dec 2026)
+- Drie of meer slaan: Black Hawk met open schuifdeur, de boordschutter maait ze een voor een neer
+- Geweer met granaatwerper eronder: eerst een salvo, dan de granaat
+- RPG en sniper schieten zo vroeg mogelijk, zodat ze gebruikt zijn voordat ze sneuvelen
+- Staat er iemand met een shotgun voor het slachtoffer, dan gebruikt die zijn shotgun
+- Na herladen precies dezelfde figuren en wapens als bij je tegenstander
+
 ## 11 (22 dec 2026)
 - Bloed veel dunner: fijne spetters en een dun straaltje uit nek, arm of been
 
