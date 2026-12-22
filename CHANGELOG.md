@@ -1,5 +1,8 @@
 # Versies
 
+## 11 (22 dec 2026)
+- Bloed veel dunner: fijne spetters en een dun straaltje uit nek, arm of been
+
 ## 10 (22 dec 2026)
 - VR: vrij rondvliegen met de joysticks
 - Op scherm: lager kijken en dichterbij komen
