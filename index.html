@@ -41,13 +41,13 @@ button:active{transform:translateY(1px)}button:focus-visible{outline:2px solid v
 <div id="balk" hidden><div id="stand" role="status"><b></b><span></span></div><button id="opt">Options</button></div>
 <div id="paneel"><h1></h1><p></p><div class="groot"></div><div id="knop"></div><div id="versie"></div></div>
 <script type="module">
-const VERSIE = 16, DATUM = '23 Dec 2026';   // ophogen met ./versie.sh, dan lopen alle plekken gelijk
+const VERSIE = 17, DATUM = '23 Dec 2026';   // ophogen met ./versie.sh, dan lopen alle plekken gelijk
 import * as T from './lib/three.js';
-import {Partij, kiesSchutter, verdeel, rng, donker} from './lib/regels.js?v=16';
-import {Figuur, WAPEN, MAAT, raketKop, granaat, kogel40, laadBasis, laadModel, laadDing, textuur} from './lib/figuren.js?v=16';
-import {laadHawk, DEUR} from './lib/hawk.js?v=16';
-import {maakFilm} from './lib/film.js?v=16';
-import * as Net from './lib/net.js?v=16';
+import {Partij, kiesSchutter, verdeel, rng, donker} from './lib/regels.js?v=17';
+import {Figuur, WAPEN, MAAT, raketKop, granaat, kogel40, laadBasis, laadModel, laadDing, textuur} from './lib/figuren.js?v=17';
+import {laadHawk, DEUR} from './lib/hawk.js?v=17';
+import {maakFilm} from './lib/film.js?v=17';
+import * as Net from './lib/net.js?v=17';
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), klem = (x, a, b) => Math.max(a, Math.min(b, x)), zacht = u => u*u*(3 - 2*u);
 const bewaar = (k, v) => { try { if (v === undefined) return localStorage.getItem('ck_' + k); localStorage.setItem('ck_' + k, v); } catch(_){ return null; } };
 const X = i => i%10 - 4.5, Z = i => (i/10|0) - 4.5;
@@ -283,11 +283,13 @@ async function steun(soort, k, Y, r, ernst = 1, allen = []){ const b = Y.g.posit
 
 // ---- filmscenes: ontvoering met de heli (1x per partij) en het slot; zie lib/film.js ----
 const doek = (op, d, kl = '#000') => { const F = $('#flits'); F.style.background = kl; F.style.transition = d ? `opacity ${d}s linear` : 'none'; void F.offsetWidth; F.style.opacity = op; };
-const Film = maakFilm({tafel, tween, wacht, klank:(...a) => klank(...a), knal:(...a) => knal(...a), heliGeluid, maakStuk, draaiNaar, kader, BURGERS, Toneel, bordT, gloedT, rookT, mistT, gasten, lussen, inVR, smal:() => cam.aspect < 1, doek, kijkKant:() => kantDraai,
+const Film = maakFilm({tafel, tween, wacht, klank:(...a) => klank(...a), knal:(...a) => knal(...a), heliGeluid, maakStuk, draaiNaar, kader, BURGERS, Toneel, bordT, neemLaatste, gloedT, rookT, mistT, gasten, lussen, inVR, smal:() => cam.aspect < 1, doek, kijkKant:() => kantDraai,
   zetRegie:R => { regie = R; }, wisRegie:R => { if (regie === R) filmUit(); }, traag:v => { traagDoel = v; }, schok:v => { schok = Math.max(schok, v); }, vloerTex:() => { const t = vloerMat.map.clone(); t.repeat.set(1, 1); return t; },
   flash:() => { if (!inVR()){ doek(1, 0, '#fff'); setTimeout(() => doek(0, 1.1, '#fff'), 90); } boem(0.9); if (AC){ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 3400; g.gain.value = 0.09; g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 2.6); o.connect(g).connect(uitG); o.start(); o.stop(AC.currentTime + 2.6); } },
   wisselToneel:G => { const vr = inVR(), weg = vr ? [...stukken.values(), ...lijken].map(F => F.g).concat(bordT.im, ...bordT.vl.map(v => v.o)) : [vloer], z0 = zon.position.clone(), d = vr ? V() : G.position; weg.forEach(o => o.visible = false); zon.position.add(d); zon.target.position.copy(d); zon.target.updateMatrixWorld(); return () => { weg.forEach(o => o.visible = true); zon.position.copy(z0); zon.target.position.set(0, 0, 0); zon.target.updateMatrixWorld(); }; }});
 let slaOver = null;
+// wie er wordt opgehaald: de laatst geslagen steen, en anders (opgegeven of vast) de steen van de verliezer die het dichtst bij de rand staat
+let opTeHalen = null; function neemLaatste(k){ let Y = opTeHalen; opTeHalen = null; if (Y && lijken.includes(Y)) lijken = lijken.filter(q => q !== Y); else { let b = null; for (const [i, F] of stukken) if (F.kant === k && (!b || Math.abs(F.g.position.x) > Math.abs(b[1].g.position.x))) b = [i, F]; if (!b) return null; Y = b[1]; stukken.delete(b[0]); } return Y; }
 async function slotFilm(){ const u = partij.uitslag; if (!u || !u.win) return; wijzig = true; const over = new Promise(ok => slaOver = ok).then(() => { lopend.clear(); }); try { await Promise.race([Film.slot(u.win, rng(plaatsZaad()*13 + 5)), over]); } catch(e){ console.error(e); } slaOver = null; Film.opruimen(); traag = traagDoel = haast = 1; wijzig = true; }
 
 // ---- drie of meer tegelijk slaan: transportheli met open schuifdeur, de boordschutter maait ze een voor een neer ----
@@ -304,13 +306,13 @@ async function maaiHeli(k, L, r){ const t = bordT, g = new T.Group(), m = await 
   const weg = V(hx + s*7, 9, nu0.z + vz*19); (async () => { await tween(2.3, u => { const e = u*u; g.position.lerpVectors(nu0, weg, e); g.rotation.set(0.26*Math.min(1, u*2.5), yaw, s*vz*0.1 - s*vz*0.4*Math.sin(u*Math.PI)); }); klaar = true; if (gel){ lussen.delete(gel); gel.stop(); } g.remove(m); F.weg(); g.removeFromParent(); gasten.delete(g); })(); await wacht(0.55); }
 
 // ================= een zet laten zien (bij beide spelers hetzelfde: het toeval reist mee als zaadje) =================
-const loopNaar = async (F, i) => { const a = F.g.position.clone(), b = V(X(i), 0, Z(i)), d = a.distanceTo(b); F.actief = true; F.ren = d > 2; await draaiNaar(F, b.x, b.z, 0.14); F.loopDoel = 1; await tween(d/(F.ren ? 3.6 : 2.1), u => F.g.position.lerpVectors(a, b, u)); F.loopDoel = 0; await draaiNaar(F, b.x, b.z + (F.kant === 1 ? -1 : 1), 0.2); wacht(0.4).then(() => F.actief = false); };
+const loopNaar = async (F, i, om) => { const a = F.g.position.clone(), b = V(X(i), 0, Z(i)), d = a.distanceTo(b); F.actief = true; F.ren = d > 2; await draaiNaar(F, b.x, b.z, 0.14); F.loopDoel = 1; const bocht = om ? V(b.z - a.z, 0, a.x - b.x).normalize() : null, mid = om ? om.g.position.clone().sub(a).length()/d : 0;   /* om de steen heen die nog blijft staan */ await tween(d/(F.ren ? 3.6 : 2.1), u => { F.g.position.lerpVectors(a, b, u); if (om) F.g.position.addScaledVector(bocht, 0.68*zacht(klem(1 - Math.abs(u - mid)*d/1.35, 0, 1))); }); F.loopDoel = 0; await draaiNaar(F, b.x, b.z + (F.kant === 1 ? -1 : 1), 0.2); wacht(0.4).then(() => F.actief = false); };
 let gehad = [], loper = null, proefSoort = null, proefRecept = null;
 // bij welke kill van deze partij iemand met de helikopter wordt opgehaald (1x per partij)
 const ontvoerNr = () => 4 + (rng(plaatsZaad()*7 + 3)()*12|0);
 function planZet(z, zaad, k, rest, nr){ const r = rng(zaad), M = stukken.get(z.v), S = new Map(stukken), L = [], maai = z.sl.length >= 3 && !proefSoort; S.delete(z.v); let hier = z.v;
   z.sl.forEach((v, i) => { const Y = S.get(v), lijst = [...S, [hier, M]].sort((a, b) => a[0] - b[0]).map(([q, F]) => ({q, F, kant:F.kant, soort:WAPEN[F.wapen].s, gebruikt:F.gebruikt})), zd = r()*4e9|0, dob = r(), sub = rng(zd), p = {v, Y, zd, nr:nr + i};
-    if (maai || proefSoort === 'maai') p.soort = 'maai'; else if (proefSoort === 'ontvoerd' || !proefSoort && nr + i >= ontvoerNr() && !gehad.includes('ontvoerd')){ p.soort = 'ontvoerd'; gehad.push('ontvoerd'); }
+    if (rest === 0 && i === z.sl.length - 1 && !proefSoort) p.soort = 'opgehaald'; else if (maai || proefSoort === 'maai') p.soort = 'maai'; else if (proefSoort === 'ontvoerd' || !proefSoort && nr + i >= ontvoerNr() && !gehad.includes('ontvoerd')){ p.soort = 'ontvoerd'; gehad.push('ontvoerd'); }
     else { const c = kiesSchutter(lijst, v, k, sub, gehad), A = p.A = lijst.find(x => x.q === c.q).F, w = WAPEN[A.wapen].s; p.rec = recept(gehad.filter(x => x === w).length, WAPEN[A.wapen], sub);   // per wapen de lijst af: pas dezelfde kill als alles geweest is
       const hulp = proefSoort ? {auto:'auto', heli:'heli', jet:'jet', combi:'jet'}[proefSoort] : !c.zwaar && dob < 0.2 ? ['auto', 'heli', 'jet'][(gehad.filter(x => x === 'hulp').length + plaatsZaad())%3] : null; p.combi = !!hulp && (proefSoort === 'combi' || !proefSoort && sub() < 0.55);
       if (hulp) p.hulp = hulp; p.soort = hulp ? 'hulp' : w === 'scope' && proefSoort !== 'gewoon' ? 'sniper' : 'schot'; p.slow = proefSoort === 'slow' || (!proefSoort && (sub() < 0.25 || !!Y.dam)); p.vizier = p.soort === 'schot' && w === 'shot' && (proefSoort ? proefSoort === 'vizier' : gehad.filter(x => x === 'shot').length%2 === 0); if (!hulp) A.gebruikt = true; gehad.push(hulp ? 'hulp' : w); if (proefRecept) p.rec.st = proefRecept; }
@@ -318,17 +320,17 @@ function planZet(z, zaad, k, rest, nr){ const r = rng(zaad), M = stukken.get(z.v
 const gevallen = z => 40 - [...partij.b].filter(x => x).length - z.sl.length;   // aantal kills voor deze zet (partij is dan al bijgewerkt)
 // zonder beeld: zelfde stukken, wapens en gebruikte wapens als bij wie het wel zag
 function naspelen(z, zaad, k){ planZet(z, zaad, k, [...partij.b].filter(x => Math.sign(x) === -k).length, gevallen(z)); const M = stukken.get(z.v); stukken.delete(z.v); z.sl.forEach(v => { stukken.get(v).weg(); stukken.delete(v); }); M.g.position.set(X(z.n), 0, Z(z.n)); stukken.set(z.n, M); if (Math.abs(partij.b[z.n]) === 2 && !M.dam) maakDam(M); }
-async function toonZet(z, zaad, k, rest){ const plan = planZet(z, zaad, k, rest, gevallen(z)), M = loper = stukken.get(z.v); stukken.delete(z.v); let hier = z.v; const doden = [];
+async function toonZet(z, zaad, k, rest){ const plan = planZet(z, zaad, k, rest, gevallen(z)), M = loper = stukken.get(z.v); stukken.delete(z.v); let hier = z.v, om = null; const doden = [];
   // drie of meer slaan: eerst de heli met open deur, die maait ze een voor een neer
   const maai = plan.filter(p => p.soort === 'maai'); if (maai.length){ for (const p of maai){ stukken.delete(p.v); lijken.push(p.Y); doden.push(p.Y); } await maaiHeli(k, maai.map(p => p.Y), rng(maai[0].zd)); }
-  for (let i = 1; i < z.pad.length; i++){ const p = plan[i - 1]; if (p && p.soort !== 'maai'){ const {Y, A} = p, sub = rng(p.zd + 7), W = A && WAPEN[A.wapen]; stukken.delete(p.v); lijken.push(Y); doden.push(Y);
-      if (p.soort === 'ontvoerd'){ doden.pop(); await Film.ontvoering(k, Y, sub); }
+  for (let i = 1; i < z.pad.length; i++){ const p = plan[i - 1]; if (p && p.soort !== 'maai'){ om = null; const {Y, A} = p, sub = rng(p.zd + 7), W = A && WAPEN[A.wapen]; stukken.delete(p.v); lijken.push(Y); doden.push(Y);
+      if (p.soort === 'opgehaald'){ doden.pop(); opTeHalen = Y; om = Y; } else if (p.soort === 'ontvoerd'){ doden.pop(); await Film.ontvoering(k, Y, sub); }
       else if (p.soort === 'hulp'){ if (p.combi) await schiet(A, Y, bordT, {r:sub, st:[{d:'spine_03', n:W.s === 'shot' ? 1 : 3, i:0.16, w:0}], gel:true, leeft:true}); await steun(p.hulp, k, Y, sub, ernstNu); }
       else if (p.soort === 'sniper'){ const vr = inVR(), S = sniperCamera(A, Y), taken = [(async () => { if (!vr) draaiNaar(A, Y.g.position.x, Y.g.position.z, 0.5); A.actief = true; if (!vr) await wacht(1.35); await schiet(A, Y, bordT, {r:rng(p.zd), st:p.rec.st, langzaam:vr, gel:true}); })()]; if (vr) taken.push(opPodium(A, Y, rng(p.zd), p.rec.st)); await Promise.all(taken); if (regie === S) filmUit(); }
       else if (p.vizier && !inVR() && !p.rec.st.some(q => q.x)) await overVizier(A, Y, sub, p.rec.st);
       else await schiet(A, Y, bordT, {r:sub, st:p.rec.st, langzaam:p.slow, gel:true});
       traagDoel = 1; if (A && A !== M) draaiNaar(A, A.g.position.x, A.g.position.z + (A.kant === 1 ? -1 : 1), 0.4); }
-    await loopNaar(M, z.pad[i]); hier = z.pad[i]; }
+    await loopNaar(M, z.pad[i], om); hier = z.pad[i]; }
   stukken.set(z.n, M); loper = null; if (Math.abs(partij.b[z.n]) === 2 && !M.dam){ bordT.sprite(gloedT, true, M.g.position.clone().setY(0.6), 0.5, 2.6, 0.5); maakDam(M); }
   haast = 1; if (doden.length) wacht(1.2).then(async () => { doden.forEach(Y => Y.zak = true); await tween(1, (u, s) => doden.forEach(Y => { Y.g.position.y -= s*0.6; Y.W.position.y -= s*0.5; Y.brok.forEach(o => o.position.y -= s*0.4); })); doden.forEach(Y => { Y.weg(); lijken = lijken.filter(q => q !== Y); }); }); }
 // VR: schutter en slachtoffer groot boven het bord
@@ -340,7 +342,7 @@ const podFig = [];
 let fase = 'start', opties = false, code = '', lijn = null, fout = '', bezig = false, gedaan = 0, partijNr = 0, keus = null, kandidaten = [], modus = 'net', niveau = kies({Makkelijk:1, Normaal:1, Moeilijk:1}, 'niveau', 'Normaal'), meedraai = bewaar('meedraai') !== '0', zaad = 5, zetLijst = [], azDoel = null, kdNu = 1, invoer = '', tafelH = +(bewaar('hoogte') || 0.78), wijzig = true;
 const lokaal = () => modus !== 'net', samen = () => modus === 'duo' || modus === 'kijk', mijn = () => modus === 'duo' ? partij.beurt : modus === 'kijk' ? 0 : kant, plaatsZaad = () => (lokaal() ? zaad : +code || 5)*31 + partijNr, aanZet = () => fase === 'spel' && !partij.uitslag && !bezig && !opties && partij.beurt === mijn();
 // alles wat nog loopt van de vorige partij stoppen (zetten, hulptroepen, geluid)
-function stopAlles(){ lopend.clear(); bezig = false; traag = traagDoel = haast = 1; filmUit(); podium.visible = false; podFig.splice(0).forEach(F => F.weg()); podT.leeg(); Film.opruimen(); slaOver = null; bordT.fijn = 1; for (const g of gasten) g.removeFromParent(); gasten.clear(); for (const k of lussen) k.stop(0.2); lussen.clear(); }
+function stopAlles(){ lopend.clear(); bezig = false; traag = traagDoel = haast = 1; filmUit(); podium.visible = false; podFig.splice(0).forEach(F => F.weg()); podT.leeg(); Film.opruimen(); slaOver = opTeHalen = null; bordT.fijn = 1; for (const g of gasten) g.removeFromParent(); gasten.clear(); for (const k of lussen) k.stop(0.2); lussen.clear(); }
 function nieuwePartij(){ stopAlles(); laatste = null; zetLijst = []; partij = new Partij(); gedaan = 0; keus = null; kandidaten = []; plaats(plaatsZaad()); teken(); }
 function startSpel(c, k){ modus = 'net'; azDoel = null; code = c; kant = k === 'w' ? 1 : -1; bewaar('code', c); fase = 'wacht'; opties = false; fout = ''; partijNr = 0; zetKant(); lijn && lijn.sluit(); lijn = new Net.Lijn(c, k, bij); history.replaceState(null, '', location.pathname + '?c=' + c + (lokaalQ || '')); wijzig = true; }
 const lokaalQ0 = /^(localhost|127)/.test(location.hostname), lokaalQ = (() => { const d = new URLSearchParams(location.search).get('db'); return d ? '&db=' + encodeURIComponent(d) : ''; })();
@@ -370,7 +372,7 @@ function startLokaal(m, k, oud){ if (lijn){ lijn.sluit(); lijn = null; } modus =
   if (oud) for (const q of oud.z){ const z = partij.zoek(q[0], q[1], q[2]); if (!z) break; const k0 = partij.beurt; partij.zet(z); naspelen(z, q[3], k0); zetLijst.push(q); laatste = z; } if (m === 'duo' && partij.beurt === -1 && meedraai && !inVR()){ kantDraai = -1; orb.az = Math.PI; } teken(); wijzig = true; computerZet(); }
 const bewaarde = m => { try { const o = JSON.parse(bewaar(m) || 'null'); return o && o.z && o.z.length ? o : null; } catch(_){ return null; } };
 let denker = null, denkNr = 0; const denkOk = new Map();
-function denk(v){ return new Promise(async ok => { const zelf = async () => ok((await import('./lib/computer.js?v=16')).kies(v.b, v.k, v.niveau, v.eerder)); try { if (!denker){ denker = new Worker('lib/computer.js?v=16', {type:'module'}); denker.onmessage = e => { const f = denkOk.get(e.data.id); denkOk.delete(e.data.id); f && f.ok(e.data); }; denker.onerror = () => { denker = 'kan niet'; for (const f of denkOk.values()) f.zelf(); denkOk.clear(); }; } if (denker === 'kan niet') return zelf(); const id = ++denkNr; denkOk.set(id, {ok, zelf}); denker.postMessage({id, ...v}); } catch(_){ denker = 'kan niet'; zelf(); } }); }
+function denk(v){ return new Promise(async ok => { const zelf = async () => ok((await import('./lib/computer.js?v=17')).kies(v.b, v.k, v.niveau, v.eerder)); try { if (!denker){ denker = new Worker('lib/computer.js?v=17', {type:'module'}); denker.onmessage = e => { const f = denkOk.get(e.data.id); denkOk.delete(e.data.id); f && f.ok(e.data); }; denker.onerror = () => { denker = 'kan niet'; for (const f of denkOk.values()) f.zelf(); denkOk.clear(); }; } if (denker === 'kan niet') return zelf(); const id = ++denkNr; denkOk.set(id, {ok, zelf}); denker.postMessage({id, ...v}); } catch(_){ denker = 'kan niet'; zelf(); } }); }
 async function computerZet(){ const P = partij; if (!(modus === 'kijk' || modus === 'solo' && P.beurt !== kant) || fase !== 'spel' || bezig) return; if (P.uitslag){ if (modus === 'kijk') setTimeout(() => { if (partij === P && modus === 'kijk'){ partijNr++; nieuwePartij(); wijzig = true; computerZet(); } }, 9000); return; } const nr = P.n, [q] = await Promise.all([denk({b:P.b, k:P.beurt, niveau:modus === 'kijk' ? 'Normaal' : niveau, eerder:[...P.her.keys()]}), new Promise(r => setTimeout(r, 900))]); if (partij !== P || P.n !== nr || P.uitslag || bezig) return; speelLokaal(P.zetten[q.i] || P.zetten[0], Math.random()*2**31|0); }
 const geefOp = () => { opties = false; if (lijn) lijn.stuur('op/' + partijNr, kant === 1 ? 'w' : 'z'); else { partij.uitslag = {win:-mijn(), op:true}; keus = null; onthoud(); teken(); naOpgeven(); } };
 let live = -1; const naOpgeven = () => { if (bezig) return; const P = partij; bezig = true; slotFilm().then(() => { if (partij !== P) return; bezig = false; wijzig = true; teken(); if (lijn) verwerk(); }); };   // live = deze partij is hier zonder opgave gezien, dus geen film bij terugkomen

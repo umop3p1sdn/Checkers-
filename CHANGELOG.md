@@ -1,5 +1,8 @@
 # Versies
 
+## 17 (23 Dec 2026)
+- De laatste steen wordt niet neergeschoten, maar aan het eind van het bord gehaald: de wagen stopt op de rand en ze lopen tussen de stukken door naar hem toe
+
 ## 16 (23 Dec 2026)
 - Slotfilm in plaats van de atoombom. Militairen winnen: pantserwagen, SWAT-treintje met schild, flash, arrestatie. Burgers winnen: witte bus en een woedende groep. Daarna het graf. Tikken = overslaan
 - Een keer per partij wordt een geslagen steen onder schot meegenomen in de helikopter en er op hoogte uit gegooid
