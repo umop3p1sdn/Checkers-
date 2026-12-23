@@ -1,5 +1,8 @@
 # Versies
 
+## 14 (23 dec 2026)
+- Granaatwerper: holle ploep uit de buis, en de granaat vliegt iets langer zodat je ploep en klap los van elkaar hoort
+
 ## 13 (23 dec 2026)
 - Veel meer variatie: het wapen wisselt bij elke kill, zware wapens nooit direct na elkaar, en per wapen komt een kill pas terug als alle andere geweest zijn
 - RPG schiet recht en alleen met vrij zicht
