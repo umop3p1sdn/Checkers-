@@ -1,5 +1,8 @@
 # Versies
 
+## 18 (23 Dec 2026)
+- Burgers heten op het scherm nu Rebels
+
 ## 17 (23 Dec 2026)
 - De laatste steen wordt niet neergeschoten, maar aan het eind van het bord gehaald: de wagen stopt op de rand en ze lopen tussen de stukken door naar hem toe
 
