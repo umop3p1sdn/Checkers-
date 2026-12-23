@@ -1,5 +1,9 @@
 # Versies
 
+## 19 (23 Dec 2026)
+- VR: geen losse vergrote close-up meer bij een sniper; alles gebeurt op het bord zelf
+- VR: vliegen als een drone. Links = omhoog, omlaag en draaien; rechts = vooruit, achteruit en opzij. Rustig optrekken en uitglijden
+
 ## 18 (23 Dec 2026)
 - Burgers heten op het scherm nu Rebels
 
