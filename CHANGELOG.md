@@ -1,5 +1,8 @@
 # Versies
 
+## 15 (23 Dec 2026)
+- Alle tekst in het spel is nu Engels
+
 ## 14 (23 dec 2026)
 - Granaatwerper: holle ploep uit de buis, en de granaat vliegt iets langer zodat je ploep en klap los van elkaar hoort
 
