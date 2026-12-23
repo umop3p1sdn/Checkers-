@@ -6,6 +6,7 @@ Checkers in VR and on mobile: burgers tegen militairen. Speel op https://umop3p1
 - `lib/figuren.js` figuren, wapens, vallen, voertuigen
 - `lib/computer.js` computertegenstander (3 niveaus), draait als worker
 - `lib/hawk.js` Black Hawk met open deur en losse rotors
+- `lib/film.js` slotfilm en heli-ontvoering (eigen houdingen, camera en toneel)
 - `lib/net.js` online spelen via Firebase; leest en schrijft alleen onder `/checkers/`
 - `lib/three.js` three.js r170 (MIT)
 - `CHANGELOG.md` wat er per versie nieuw is; `versie.sh` hoogt het nummer overal tegelijk op

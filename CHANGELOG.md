@@ -1,5 +1,9 @@
 # Versies
 
+## 16 (23 Dec 2026)
+- Slotfilm in plaats van de atoombom. Militairen winnen: pantserwagen, SWAT-treintje met schild, flash, arrestatie. Burgers winnen: witte bus en een woedende groep. Daarna het graf. Tikken = overslaan
+- Een keer per partij wordt een geslagen steen onder schot meegenomen in de helikopter en er op hoogte uit gegooid
+
 ## 15 (23 Dec 2026)
 - Alle tekst in het spel is nu Engels
 
