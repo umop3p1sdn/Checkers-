@@ -1,5 +1,12 @@
 # Versies
 
+## 13 (23 dec 2026)
+- Veel meer variatie: het wapen wisselt bij elke kill, zware wapens nooit direct na elkaar, en per wapen komt een kill pas terug als alle andere geweest zijn
+- RPG schiet recht en alleen met vrij zicht
+- Shotgun en Desert Eagle: veel hardere knal met dreun en galm
+- Shotgun: wolk hagel, en om de keer kijk je mee over de loop
+- Slachtoffers schuiven naar achteren door het schot
+
 ## 12 (23 dec 2026)
 - Drie of meer slaan: Black Hawk met open schuifdeur, de boordschutter maait ze een voor een neer
 - Geweer met granaatwerper eronder: eerst een salvo, dan de granaat
