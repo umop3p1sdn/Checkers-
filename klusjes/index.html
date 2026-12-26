@@ -156,11 +156,10 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:16px 0 6px}
 .deur .in{width:min(420px,100%)}
 .deur h1{color:#fff;font-size:40px;line-height:1.05;font-weight:700}
 .deur .sub{color:#D5DDF3;margin:8px 0 22px;font-size:18px}
-.deur form{background:#fff;padding:18px;border-radius:0 0 6px 6px}
+.deur form{background:#fff;padding:18px;border-radius:6px}
 .deur form label:first-of-type{margin-top:0}
-.deur .seg{grid-template-columns:1fr 1fr;border-radius:6px 6px 0 0;border-color:#fff}
-.deur .seg button{color:#fff;background:var(--inkt)}
-.deur .seg button[aria-pressed=true]{background:#fff;color:var(--inkt)}
+.deur form+form{margin-top:12px}
+.oudknop{border:0;background:none;color:#fff;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0;margin-top:12px}
 .deur .knop{width:100%;margin-top:20px}
 .deur .net{color:#D5DDF3;font-size:15px;margin-top:14px}
 @media(max-width:374px){main{padding-left:12px;padding-right:12px}th,td{padding:10px 5px;font-size:15px}.tekstknop{font-size:15px}}
@@ -179,7 +178,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:16px 0 6px}
 <dialog id="venster" aria-labelledby="vt"></dialog>
 <script>
 'use strict';
-const VERSIE = 4;
+const VERSIE = 5;
 /* ---------- datum en geld (datums zijn altijd tekst: 2026-12-29) ---------- */
 const DAG = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'], MND = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 const kort = m => MND[m] === 'maart' ? 'mrt' : MND[m].slice(0, 3);
@@ -267,14 +266,15 @@ function bewaar(){ return kast.zet('boek', {id:sessie.id, boek}); }
 function sync(){ if (!sessie) return Promise.resolve(); if (bezig){ nogEens = true; return bezig; } bezig = syncEcht().finally(() => { bezig = null; if (nogEens){ nogEens = false; sync(); } }); return bezig; }
 async function syncEcht(){
   const s = sessie; let ver;
-  try { const p = await net('boek/' + s.id); if (p){ try { ver = await openen(s.k, p); } catch (_){ return zetStaat('Online gegevens onleesbaar', 1); } }
+  try { const p = await net('boek/' + s.id); if (p){ try { ver = await openen(s.k, p); } catch (_){ zetStaat('Online gegevens onleesbaar', 1); return boek.inst.naam ? undefined : teken(); } }
     if (s !== sessie) return;
+    if (!ver && !boek.inst.naam){ zetStaat('Boek niet gevonden', 1); return teken(); }
     const voor = vast(boek), samen = voegSamen(ver, boek);
     if (s.rol === 'kijk'){ if (ver) boek = ver; } else { koppel(samen); boek = samen; }
     if (vast(boek) !== voor){ bewaar(); teken(); }
     if (s.rol !== 'kijk' && (!ver || vast(samen) !== vast(ver))) await net('boek/' + s.id, await dicht(s.k, samen));
     if (s === sessie) zetStaat(s.rol === 'kijk' ? 'Alleen kijken' : 'Opgeslagen');
-  } catch (e){ if (s === sessie) zetStaat(e.geweigerd ? 'Alleen op dit toestel' : 'Geen verbinding', 1); }
+  } catch (e){ if (s === sessie){ zetStaat(e.geweigerd ? 'Alleen op dit toestel' : 'Geen verbinding', 1); if (!boek.inst.naam) teken(); } }
 }
 function zetStaat(t, fout){ netstaat = {t, fout}; const el = document.getElementById('staat'); if (el){ el.textContent = t; el.className = 'staat' + (fout ? ' fout' : ''); } }
 function wijzig(groep, id, w){ if (sessie.rol === 'kijk') return; zetIn(boek, groep, id, w); }
@@ -283,7 +283,7 @@ const nieuwId = () => b64(crypto.getRandomValues(new Uint8Array(6)));
 
 /* ---------- schermen ---------- */
 const app = document.getElementById('app'), venster = document.getElementById('venster');
-let scherm = 'overzicht', soort = 'maand', bij = vandaag(), deurstand = 'open', opslagtekst = 'Opslag controleren...', opslag = null;
+let scherm = 'overzicht', soort = 'maand', bij = vandaag(), deurstand = '', opslagtekst = 'Opslag controleren...', opslag = null;
 const mag = () => sessie.rol !== 'kijk';
 const STAND = {gedaan:'Uitgevoerd en betaald', schuld:'Uitgevoerd, nog te betalen', vooruit:'Vooruitbetaald', onbetaald:'Nog niet betaald', open:'Nog niet afgevinkt', mis:'Overgeslagen'};
 const keer = n => n + ' keer';
@@ -344,32 +344,32 @@ function teken(){
   R = reken(boek, vandaag());
   const f = document.activeElement, merk = f && app.contains(f) && (f.dataset.a || f.dataset.o) ? JSON.stringify(f.dataset) : null, naam = boek.inst.naam?.w, tekst = f?.dataset?.o ? [f.value, f.selectionStart] : null;
   app.innerHTML = `<header class="kop"><h1>${naam ? 'Klusjes van ' + esc(naam) : 'Klusjes'}</h1><span id="staat" role="status" class="staat${netstaat.fout ? ' fout' : ''}">${netstaat.t || ''}</span><button data-a="menu">Menu</button></header>
-  <main>${{overzicht:vOverzicht, kalender:vKalender, klusjes:vKlusjes, betalingen:vBetalingen}[scherm]()}</main>
+  <main>${boek.inst.naam ? {overzicht:vOverzicht, kalender:vKalender, klusjes:vKlusjes, betalingen:vBetalingen}[scherm]() : netstaat.fout ? `<div class="leeg"><h2>${esc(netstaat.t)}</h2><p>Controleer je internet, en of je de hele link hebt geopend.</p></div>` : '<p class="zacht">Boek laden...</p>'}</main>
   <nav aria-label="Hoofdmenu">${['overzicht','kalender','klusjes','betalingen'].map(s => `<button data-a="naar" data-s="${s}"${s === scherm ? ' aria-current="page"' : ''}>${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</nav>`;
   if (merk) for (const b of app.querySelectorAll('[data-a],[data-o]')) if (JSON.stringify(b.dataset) === merk){ if (tekst) b.value = tekst[0]; b.focus({preventScroll:true}); if (tekst) b.setSelectionRange(tekst[1], tekst[1]); break; }
 }
-function deur(fout){
-  const n = deurstand === 'nieuw';
-  app.innerHTML = `<div class="deur"><div class="in"><h1>Klusjes</h1><p class="sub">Wat is er gedaan, wat is er betaald en voor hoe lang.</p>
-  <div class="seg"><button data-a="deur" data-s="open" aria-pressed="${!n}">Openen</button><button data-a="deur" data-s="nieuw" aria-pressed="${n}">Nieuw boek</button></div>
-  <form id="deurform">${n ? '<label for="naam">Voor wie is het boek?</label><input id="naam" maxlength="30" autocomplete="off" required>' : ''}
-  <label for="ww">Wachtwoord</label><input id="ww" type="password" autocomplete="${n ? 'new' : 'current'}-password" required>
-  ${n ? '<label for="ww2">Wachtwoord nog een keer</label><input id="ww2" type="password" autocomplete="new-password" required><p class="hulp">Minstens 10 tekens, liefst een paar losse woorden. Schrijf het op: zonder wachtwoord kan niemand het boek nog openen.</p>' : ''}
-  <p class="fouttekst" id="df" role="alert"${fout ? '' : ' hidden'}>${esc(fout)}</p><button class="knop vol">${n ? 'Boek maken' : 'Boek openen'}</button></form><p class="net" id="opslag">${opslagtekst}</p></div></div>`;
+function deur(){
+  const oud = deurstand === 'oud';
+  app.innerHTML = `<div class="deur"><div class="in"><h1>Klusjes</h1><p class="sub">Dit toestel kent nog geen boek.</p>
+  <form id="linkform"><label for="lv">Heb je een link gekregen?</label><input id="lv" autocomplete="off" placeholder="Plak hier de link" required><p class="fouttekst" id="lf" role="alert" hidden></p><button class="knop vol">Boek openen</button></form>
+  <form id="nieuwform"><label for="naam">Nog geen boek? Voor wie is het?</label><input id="naam" maxlength="30" autocomplete="off" required><button class="knop">Nieuw boek maken</button></form>
+  ${oud ? '<form id="deurform"><label for="ww">Wachtwoord van eerder</label><input id="ww" type="password" autocomplete="current-password" required><p class="fouttekst" id="df" role="alert" hidden></p><button class="knop">Boek openen</button></form>' : '<button class="oudknop" data-a="deur" data-s="oud">Ik had eerder een wachtwoord</button>'}
+  <p class="net" id="opslag">${opslagtekst}</p></div></div>`;
 }
+/* alleen nog om een boek van voor versie 5 op een nieuw toestel te openen */
 async function deurOpen(f){
-  const n = deurstand === 'nieuw', w = f.ww.value, knop = f.querySelector('.knop'), zeg = t => { const e = document.getElementById('df'); e.textContent = t; e.hidden = !t; knop.disabled = false; knop.textContent = n ? 'Boek maken' : 'Boek openen'; };
-  if (n && w.length < 10) return zeg('Kies een wachtwoord van minstens 10 tekens.');
-  if (n && w !== f.ww2.value) return zeg('De twee wachtwoorden zijn niet gelijk.');
+  const knop = f.querySelector('.knop'), zeg = t => { const e = document.getElementById('df'); e.textContent = t; e.hidden = !t; knop.disabled = false; knop.textContent = 'Boek openen'; };
   zeg(''); knop.disabled = true; knop.textContent = 'Even wachten...';
-  try { const s = await uitWachtwoord(w); let p = null, dichtbij = false;
-    try { p = await net('boek/' + s.id); } catch (e){ if (!e.geweigerd) return zeg('Geen verbinding met de opslag. Controleer je internet en probeer het opnieuw.'); dichtbij = true; }
-    if (n && p) return zeg('Dit wachtwoord is al in gebruik. Kies Openen of neem een ander wachtwoord.');
-    if (!n && !p) return zeg('Geen boek gevonden bij dit wachtwoord. Controleer hoofdletters en spaties.');
-    boek = n ? leegBoek(f.naam.value.trim()) : await openen(s.k, p);
-    sessie = {...s, rol:'ouder'}; kast.zet('sessie', sessie); bewaar(); scherm = 'overzicht'; netstaat = dichtbij ? {t:'Alleen op dit toestel', fout:1} : {t:''}; teken(); scrollTo(0, 0); sync();
+  try { const s = await uitWachtwoord(f.ww.value); let p; try { p = await net('boek/' + s.id); } catch (e){ return zeg('Geen verbinding met de opslag. Probeer het opnieuw.'); }
+    if (!p) return zeg('Geen boek gevonden bij dit wachtwoord. Controleer hoofdletters en spaties.');
+    const b = await openen(s.k, p); begin({...s, rol:'ouder'}, b);
   } catch (e){ zeg('Openen lukt niet: ' + e.message); }
 }
+/* de link blijft in het adres staan: zo onthoudt ook een bladwijzer of een pictogram op het beginscherm het boek */
+const adres = (rol, s = sessie) => `#${rol === 'kijk' ? 'kijk' : 'boek'}=${s.id}.${s.k}`;
+const leesLink = t => { const m = String(t).match(/#(kijk|boek)=([\w-]{6,})\.([\w-]{43})(?![\w-])/); return m && {id:m[2], k:m[3], rol:m[1] === 'kijk' ? 'kijk' : 'ouder'}; };
+function begin(s, b){ sessie = s; const l = kast.lees('boek'); boek = b || (l && l.id === s.id ? l.boek : {inst:{}, klus:{}, bet:{}, vink:{}}); kast.zet('sessie', s); bewaar(); history.replaceState(null, '', location.pathname + location.search + adres(s.rol)); scherm = 'overzicht'; netstaat = {t:'Laden...'}; if (venster.open) venster.close(); teken(); scrollTo(0, 0); sync(); }
+function nieuwBoek(naam){ const w = n => b64(crypto.getRandomValues(new Uint8Array(n))); begin({id:w(16), k:w(32), rol:'ouder'}, leegBoek(naam)); }
 
 /* ---------- vensters ---------- */
 function toon(h){ venster.querySelectorAll('[data-o]').forEach(bewaarOpm); venster.innerHTML = `<div class="in">${h}</div>`; if (!venster.open) venster.showModal(); venster.scrollTop = 0; }
@@ -409,7 +409,7 @@ function vensterBet(id){ const b = boek.bet[id];
 function bewaarBet(f){ const id = f.dataset.id, c = centen(f.bc.value); if (!(c > 0)) return vfout('Vul een bedrag in, bijvoorbeeld 10,-.', f.bc); if (!f.bd.value) return vfout('Kies een datum.', f.bd); const w = {...boek.bet[id], c, datum:f.bd.value, nota:f.bn.value.trim()}; if (f.bk.value) w.k = f.bk.value; wijzig('bet', id, w); venster.close(); klaar(); }
 let dagOpen = null;
 function vensterDag(d){ dagOpen = d; const k = R.opDag(d), b = R.bet.filter(x => x.datum === d); toon(`<h2 id="vt">${lang(d)}</h2><div class="dagblok">${k.length || b.length ? `<ul class="lijst">${k.map(x => beurt(x.id, d)).join('')}${b.map(betRij).join('')}</ul>` : '<p class="zacht">Geen klusjes of betalingen op deze dag.</p>'}</div><div class="acties"><button class="knop ruim" data-a="sluit">Sluiten</button></div>`); }
-function vensterMenu(){ toon(`<h2 id="vt">Menu</h2>${mag() ? `<form id="naamform"><label for="mn">Voor wie is het boek?</label><input id="mn" maxlength="30" autocomplete="off" value="${esc(boek.inst.naam?.w)}"><div class="acties"><button class="knop">Naam opslaan</button></div></form><p class="lab">Kijklink</p><p>Wie deze link opent, ziet alles maar krijgt geen knoppen om iets te veranderen. Stuur hem alleen naar wie mag meekijken.</p><div class="acties"><button class="knop" data-a="link">Kijklink kopiëren</button></div><input id="linkveld" readonly aria-label="Kijklink" hidden style="margin-top:12px">` : '<p class="blok" style="margin-top:12px">Je kijkt mee. Alleen de eigenaar kan iets veranderen.</p>'}<div class="acties" style="margin-top:32px"><button class="knop vol ruim" data-a="sluit">Sluiten</button><button class="knop weg" data-a="uit">Uitloggen</button></div><p class="hulp">Versie ${VERSIE}</p>`); }
+function vensterMenu(){ toon(`<h2 id="vt">Menu</h2>${mag() ? `<form id="naamform"><label for="mn">Voor wie is het boek?</label><input id="mn" maxlength="30" autocomplete="off" value="${esc(boek.inst.naam?.w)}"><div class="acties"><button class="knop">Naam opslaan</button></div></form><p class="lab">Alles kunnen</p><p>Met jouw link kan iemand alles zien en aanpassen. Gebruik hem ook voor je eigen andere toestel, en bewaar hem voor als je telefoon kwijtraakt.</p><div class="acties"><button class="knop" data-a="link" data-s="ouder">Mijn link kopiëren</button></div><p class="lab">Alleen kijken</p><p>Met de kijklink zijn er geen knoppen om iets te veranderen.</p><div class="acties"><button class="knop" data-a="link" data-s="kijk">Kijklink kopiëren</button></div><input id="linkveld" readonly aria-label="Link" hidden style="margin-top:12px">` : '<p class="blok" style="margin-top:12px">Je kijkt mee. Alleen de eigenaar kan iets veranderen.</p>'}<div class="acties" style="margin-top:32px"><button class="knop vol ruim" data-a="sluit">Sluiten</button></div><p class="hulp">Versie ${VERSIE}</p>`); }
 
 /* ---------- bediening ---------- */
 const doe = {
@@ -420,26 +420,27 @@ const doe = {
   allesok(x, b){ if (!b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Zeker weten?'; return; } const ma = maandag(R.nu); for (const o of R.open.filter(o => o.d < ma)) wijzig('vink', o.id + '|' + o.d, {...boek.vink[o.id + '|' + o.d], s:'ok', c:o.c}); klaar(); },
   klus(x){ vensterKlus(x.id); }, verleng(x){ vensterVerleng(x.id); }, bet(x){ vensterBet(x.id); }, dag(x){ vensterDag(x.d); }, menu(){ vensterMenu(); }, sluit(){ venster.close(); },
   wis(x, b){ if (!b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Zeker weten?'; if (x.w === 'klus') vfout('Hiermee verdwijnen ook de afgevinkte dagen. Het betaalde geld gaat naar het restpotje. Wil je alleen stoppen, vul dan een einddatum in.'); return; } wijzig(x.w, x.id, {...boek[x.w][x.id], weg:1}); venster.close(); klaar(); },
-  async link(x, b){ const l = location.href.split('#')[0] + '#kijk=' + sessie.id + '.' + sessie.k; try { await navigator.clipboard.writeText(l); b.textContent = 'Gekopieerd'; } catch (_){ const v = document.getElementById('linkveld'); v.hidden = false; v.value = l; v.select(); } },
-  async uit(x, b){ if (mag() && netstaat.t !== 'Opgeslagen' && !b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Toch uitloggen? Niet alles is online opgeslagen'; return; } sessie = boek = null; kast.zet('sessie', null); kast.zet('boek', null); venster.close(); deurstand = 'open'; deur(); proef(); },
+  async link(x, b){ const l = location.href.split('#')[0] + adres(x.s); try { await navigator.clipboard.writeText(l); b.textContent = 'Gekopieerd'; } catch (_){ const v = document.getElementById('linkveld'); v.hidden = false; v.value = l; v.select(); } },
   deur(x){ deurstand = x.s; deur(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) doe[b.dataset.a]({...b.dataset}, b); else if (e.target === venster) venster.close(); });
 venster.addEventListener('close', () => { if (dagOpen && sessie){ venster.querySelectorAll('[data-o]').forEach(bewaarOpm); teken(); } dagOpen = null; });
 document.addEventListener('change', e => { if (e.target.dataset.o) bewaarOpm(e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.o) e.target.blur(); });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'deurform') deurOpen(f); else if (f.id === 'klusform') bewaarKlus(f); else if (f.id === 'geldform') bewaarGeld(f); else if (f.id === 'betform' && f.bc) bewaarBet(f); else if (f.id === 'naamform'){ wijzig('inst', 'naam', {w:f.mn.value.trim()}); venster.close(); klaar(); } });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'deurform') deurOpen(f); else if (f.id === 'nieuwform') nieuwBoek(f.naam.value.trim()); else if (f.id === 'linkform'){ const l = leesLink(f.lv.value); if (l) begin(l); else { const e = document.getElementById('lf'); e.textContent = 'Dit is geen hele link. Kopieer hem opnieuw en plak hem hier.'; e.hidden = false; } } else if (f.id === 'klusform') bewaarKlus(f); else if (f.id === 'geldform') bewaarGeld(f); else if (f.id === 'betform' && f.bc) bewaarBet(f); else if (f.id === 'naamform'){ wijzig('inst', 'naam', {w:f.mn.value.trim()}); venster.close(); klaar(); } });
 document.addEventListener('input', e => { const f = e.target.form?.id; if (f === 'geldform') geldSom(); else if (f === 'klusform'){ klusSoort(); klusSom(); } });
 const wakker = () => { if (document.hidden && document.activeElement?.dataset.o) bewaarOpm(document.activeElement); if (!sessie || document.hidden) return; if (R && R.nu !== vandaag()) teken(); sync(); };
 document.addEventListener('visibilitychange', wakker); addEventListener('online', wakker); setInterval(wakker, 30000);
 async function proef(){ try { await net('test', {'.sv':'timestamp'}); opslagtekst = 'Opslag werkt. Alles wordt versleuteld bewaard.'; } catch (e){ opslagtekst = e.geweigerd ? 'Online opslag is geweigerd. Een boek blijft dan alleen op dit toestel.' : 'Geen verbinding met de opslag.'; } const el = document.getElementById('opslag'); if (el) el.textContent = opslagtekst; }
 function start(){
-  sessie = kast.lees('sessie'); const m = location.hash.match(/^#kijk=([\w-]+)\.([\w-]+)$/);
-  if (m){ history.replaceState(null, '', location.pathname + location.search); if (!(sessie && sessie.id === m[1])){ sessie = {id:m[1], k:m[2], rol:'kijk'}; kast.zet('sessie', sessie); } }
-  if (!sessie){ deur(); proef(); return; }
-  const l = kast.lees('boek'); boek = l && l.id === sessie.id ? l.boek : {inst:{}, klus:{}, bet:{}, vink:{}}; netstaat = {t:'Laden...'}; teken(); sync();
+  const oud = kast.lees('sessie'), l = leesLink(location.hash);
+  // eigen link gaat voor kijklink; een ander boek nooit ongevraagd over je eigen boek heen
+  if (l && oud?.id === l.id) return begin(oud.rol === 'ouder' || l.rol === 'kijk' ? oud : l);
+  if (l && oud?.rol === 'ouder' && !confirm('Op dit toestel staat al een ander boek. Het boek van deze link openen? Zonder je eigen link kun je daarna niet meer terug naar het oude boek.')) return begin(oud);
+  if (l || oud) return begin(l || oud);
+  sessie = boek = null; deur(); proef();
 }
-addEventListener('hashchange', () => { if (location.hash.startsWith('#kijk=')) start(); });
+addEventListener('hashchange', () => { if (leesLink(location.hash)) start(); });
 start();
 </script>
 </body>
