@@ -42,7 +42,8 @@ main{padding:20px 16px calc(var(--nav) + 40px + env(safe-area-inset-bottom));max
 .zacht{color:var(--zacht)}
 /* strippenkaart */
 .kaart{background:var(--roze);color:var(--inkt);padding:20px 18px 0;-webkit-mask:radial-gradient(circle 8px at 0 50%,#0000 98%,#000) 0 0/51% 28px repeat-y,radial-gradient(circle 8px at 100% 50%,#0000 98%,#000) 100% 0/51% 28px repeat-y;mask:radial-gradient(circle 8px at 0 50%,#0000 98%,#000) 0 0/51% 28px repeat-y,radial-gradient(circle 8px at 100% 50%,#0000 98%,#000) 100% 0/51% 28px repeat-y}
-.kaart h2{font-size:30px}
+.kaart+.kaart{margin-top:16px}
+.kaart h2{font-size:28px;overflow-wrap:anywhere}
 .kaart p{font-size:18px;margin-top:4px}
 .strips{display:grid;grid-template-columns:repeat(5,1fr);margin:18px 0 0;border-top:2px dashed var(--roze2)}
 .strip{border:0;border-bottom:2px dashed var(--roze2);border-right:2px dashed var(--roze2);background:none;color:var(--inkt);height:58px;padding:0;font-weight:600;font-size:16px;line-height:1.1}
@@ -50,7 +51,19 @@ main{padding:20px 16px calc(var(--nav) + 40px + env(safe-area-inset-bottom));max
 .strip span{display:block;font-weight:400;font-size:14px}
 .strip.gedaan,.strip.schuld{background:var(--inkt);color:#fff}
 .strip.schuld{background:var(--geel);color:var(--tekst)}
-.kaart .onder{padding:12px 0 18px;font-size:16px}
+.kaart .onder{padding:12px 0 18px;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kaart p b{font-weight:600}
+.pot{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--lijn);border-left:6px solid var(--geel);padding:12px 14px;margin-top:16px}
+.pot b{display:block;font-weight:600}
+.pot .bedrag{font-size:20px}
+.twee{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.keus{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.keus label{margin:0;position:relative}
+.keus input{position:absolute;opacity:0;inset:0;min-height:0;height:100%}
+.keus span{display:grid;place-items:center;text-align:center;min-height:46px;padding:4px 8px;border:1px solid #7E89A8;border-radius:6px}
+.keus :checked+span{background:var(--inkt);border-color:var(--inkt);color:#fff}
+.keus :disabled+span{color:#66708E;border-style:dashed}
+.keus :focus-visible+span{outline:3px solid var(--geel);outline-offset:2px}
 /* beurten */
 .lijst{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--lijn);border-radius:6px}
 .lijst>li{padding:12px 14px;border-top:1px solid var(--lijn)}
@@ -141,7 +154,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:16px 0 6px}
 <dialog id="venster" aria-labelledby="vt"></dialog>
 <script>
 'use strict';
-const VERSIE = 1;
+const VERSIE = 2;
 /* ---------- datum en geld (datums zijn altijd tekst: 2026-12-29) ---------- */
 const DAG = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'], MND = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 const kort = m => MND[m] === 'maart' ? 'mrt' : MND[m].slice(0, 3);
@@ -160,23 +173,47 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const leegBoek = naam => ({inst:{naam:{w:naam, m:Date.now()}}, klus:{}, bet:{}, vink:{}});
 const levend = g => Object.entries(g || {}).filter(([, x]) => !x.weg).map(([id, x]) => ({id, ...x}));
 const valtOp = (k, d) => k.soort === 'een' ? d === k.start : d >= k.start && (!k.vanaf || d >= k.vanaf) && (!k.eind || d <= k.eind) && k.dagen.includes(wd(d));
+/* geld in 'bet': k = klusje. Zonder p is het nieuw geld, p 'uit' gaat van het klusje naar het restpotje, p 'in' van het restpotje naar het klusje */
 function reken(b, nu){
-  const klussen = levend(b.klus).sort((x, y) => x.naam.localeCompare(y.naam)), bet = levend(b.bet).sort((x, y) => y.datum.localeCompare(x.datum) || y.m - x.m);
-  const kid = Object.fromEntries(klussen.map(k => [k.id, k])), staat = {}, perDag = {}, gedaan = [];
+  const klussen = levend(b.klus).sort((x, y) => x.naam.localeCompare(y.naam)), alles = levend(b.bet).sort((x, y) => y.datum.localeCompare(x.datum) || y.m - x.m), bet = alles.filter(x => !x.p), schuif = alles.filter(x => x.p);
+  const kid = Object.fromEntries(klussen.map(k => [k.id, k])), staat = {}, perDag = {}, gedaan = [], open = [], P = {};
   for (const [sl, v] of Object.entries(b.vink || {})){ const [id, d] = sl.split('|'); if (!v.s || !kid[id]) continue; (perDag[d] = perDag[d] || []).push(id); if (v.s === 'ok') gedaan.push({id, d, c:v.c}); else staat[sl] = 'mis'; }
   gedaan.sort((x, y) => x.d.localeCompare(y.d) || x.id.localeCompare(y.id));
-  const betaald = bet.reduce((s, x) => s + x.c, 0), verdiend = gedaan.reduce((s, x) => s + x.c, 0);
-  let pot = betaald, op = false;
-  for (const g of gedaan){ if (!op && pot >= g.c) pot -= g.c; else op = true; staat[g.id + '|' + g.d] = op ? 'schuld' : 'gedaan'; }
-  const opDag = d => klussen.filter(k => valtOp(k, d) || (perDag[d] || []).includes(k.id));
-  const saldo = betaald - verdiend, vooruit = []; let rest = saldo;
-  if (rest > 0 && klussen.length) zoek: for (let i = 0, d = nu; i < 3700; i++, d = plus(d, 1)) for (const k of opDag(d)){ const sl = k.id + '|' + d; if (staat[sl]) continue; if (rest < k.c) break zoek; rest -= k.c; staat[sl] = 'vooruit'; vooruit.push({id:k.id, d, c:k.c}); }
-  const stand = (id, d) => staat[id + '|' + d] || (d < nu ? 'open' : 'onbetaald');
-  const open = []; for (const k of klussen) for (let d = k.soort === 'een' || !k.vanaf || k.start > k.vanaf ? k.start : k.vanaf; d < nu && (k.soort !== 'een' || d === k.start); d = plus(d, 1)) if (valtOp(k, d) && !staat[k.id + '|' + d]) open.push({id:k.id, d, c:k.c});
+  let pot = 0; const geld = {};
+  for (const x of alles){ const leeft = x.k && kid[x.k]; if (x.p) pot += x.p === 'uit' ? x.c : -x.c; const n = x.p === 'uit' ? -x.c : x.c; if (leeft) geld[x.k] = (geld[x.k] || 0) + n; else pot += n; }
+  for (const k of klussen){
+    const p = P[k.id] = {tot:null, n:0, tekort:0, vooruit:[], gedaan:gedaan.filter(g => g.id === k.id)}, vastEind = k.soort === 'een' || !!k.eind; let beurs = geld[k.id] || 0, op = false;
+    p.saldo = beurs - p.gedaan.reduce((s, g) => s + g.c, 0);
+    for (const g of p.gedaan){ if (!op && beurs >= g.c){ beurs -= g.c; p.tot = g.d; } else op = true; staat[k.id + '|' + g.d] = op ? 'schuld' : 'gedaan'; }
+    let rest = Math.max(p.saldo, 0); p.tekort = Math.max(-p.saldo, 0); op = false;
+    const laatst = k.soort === 'een' ? k.start : k.eind || plus(nu, 7300);
+    for (let d = k.soort !== 'een' && k.vanaf > k.start ? k.vanaf : k.start; d <= laatst; d = plus(d, 1)){
+      const sl = k.id + '|' + d; if (!valtOp(k, d) || staat[sl]) continue;
+      const kan = !op && rest >= k.c; if (kan){ rest -= k.c; p.n++; if (!p.tot || d > p.tot) p.tot = d; } else op = true;
+      if (d < nu){ if (kan || vastEind){ staat[sl] = 'open'; open.push({id:k.id, d, c:k.c}); } else staat[sl] = 'onbetaald'; } else if (kan){ staat[sl] = 'vooruit'; p.vooruit.push({id:k.id, d}); }
+      if (!kan){ if (vastEind) p.tekort += k.c; else if (d >= nu) break; }
+    }
+    p.rest = rest; pot += rest; p.voorbij = laatst < nu && !p.tekort && !open.some(o => o.id === k.id);
+  }
   open.sort((x, y) => x.d.localeCompare(y.d));
+  const opDag = d => klussen.filter(k => valtOp(k, d) || (perDag[d] || []).includes(k.id)), stand = (id, d) => staat[id + '|' + d] || 'onbetaald';
   const totaal = (van, tot) => { const g = gedaan.filter(x => x.d >= van && x.d <= tot); return {n:g.length, verdiend:g.reduce((s, x) => s + x.c, 0), betaald:bet.filter(x => x.datum >= van && x.datum <= tot).reduce((s, x) => s + x.c, 0)}; };
-  return {nu, klussen, kid, bet, gedaan, saldo, vooruit, tot:vooruit.length ? vooruit[vooruit.length - 1].d : null, opDag, stand, open, totaal, c:(id, d) => (b.vink[id + '|' + d]?.s === 'ok' ? b.vink[id + '|' + d].c : kid[id].c)};
+  return {nu, klussen, kid, bet, schuif, gedaan, P, pot, opDag, stand, open, totaal, c:(id, d) => (b.vink[id + '|' + d]?.s === 'ok' ? b.vink[id + '|' + d].c : kid[id].c)};
 }
+/* wijzigingen op een kopie: het voorbeeld in een venster en het echte opslaan gebruiken dezelfde stappen */
+const kopie = b => ({inst:{...b.inst}, klus:{...b.klus}, bet:{...b.bet}, vink:{...b.vink}});
+const zetIn = (b, groep, id, w) => { b[groep][id] = {...w, m:Math.max(Date.now(), (b[groep][id]?.m || 0) + 1)}; };
+function naarPot(b, r, id, nu){ const c = r.P[id]?.rest; if (c > 0) zetIn(b, 'bet', nieuwId(), {c, datum:nu, k:id, p:'uit'}); }
+function metKlus(b, id, w, betaald, nu){ const n = kopie(b), oud = n.klus[id], ritme = k => vast([k.c, k.soort, [...k.dagen].sort(), k.start, k.eind || '', k.vanaf || '']);
+  if (oud && ritme(oud) !== ritme(w)) naarPot(n, reken(n, nu), id, nu);
+  zetIn(n, 'klus', id, w); if (betaald > 0) zetIn(n, 'bet', nieuwId(), {c:betaald, datum:nu, nota:'', k:id}); return n; }
+function metGeld(b, id, g, nu){ const n = kopie(b), r = reken(n, nu), k = n.klus[id];
+  for (const x of g.pot ? r.klussen : [k && r.kid[id]]) naarPot(n, r, x.id, nu);
+  zetIn(n, 'bet', nieuwId(), g.pot ? {c:g.c, datum:nu, k:id, p:'in'} : {c:g.c, datum:g.datum, nota:g.nota, k:id});
+  if (g.schuif && k.eind){ const los = {...k}; delete los.eind; if (k.eind < nu) los.vanaf = nu; const t = kopie(n); t.klus[id] = los; const tot = reken(t, nu).P[id].tot; if (tot > k.eind) zetIn(n, 'klus', id, {...los, eind:tot}); }
+  return n; }
+/* betalingen uit versie 1 hebben nog geen klusje: is er maar een klusje, dan horen ze daarbij */
+function koppel(b){ const k = levend(b.klus); if (k.length === 1) for (const x of levend(b.bet)) if (!x.k && !x.p){ const {id, ...w} = x; zetIn(b, 'bet', id, {...w, k:k[0].id}); } }
 /* samenvoegen van twee toestellen: per regel wint de nieuwste, er wordt nooit een heel boek overschreven */
 function voegSamen(a, b){ const r = {}; for (const g of ['inst','klus','bet','vink']){ r[g] = {...(a?.[g])}; for (const [k, x] of Object.entries(b?.[g] || {})) if (!r[g][k] || x.m > r[g][k].m) r[g][k] = x; } return r; }
 const vast = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([p], [q]) => p < q ? -1 : 1)) : v);
@@ -201,14 +238,14 @@ async function syncEcht(){
   try { const p = await net('boek/' + s.id); if (p){ try { ver = await openen(s.k, p); } catch (_){ return zetStaat('Online gegevens onleesbaar', 1); } }
     if (s !== sessie) return;
     const voor = vast(boek), samen = voegSamen(ver, boek);
-    if (s.rol === 'kijk'){ if (ver) boek = ver; } else boek = samen;
+    if (s.rol === 'kijk'){ if (ver) boek = ver; } else { koppel(samen); boek = samen; }
     if (vast(boek) !== voor){ bewaar(); teken(); }
     if (s.rol !== 'kijk' && (!ver || vast(samen) !== vast(ver))) await net('boek/' + s.id, await dicht(s.k, samen));
     if (s === sessie) zetStaat(s.rol === 'kijk' ? 'Alleen kijken' : 'Opgeslagen');
   } catch (e){ if (s === sessie) zetStaat(e.geweigerd ? 'Alleen op dit toestel' : 'Geen verbinding', 1); }
 }
 function zetStaat(t, fout){ netstaat = {t, fout}; const el = document.getElementById('staat'); if (el){ el.textContent = t; el.className = 'staat' + (fout ? ' fout' : ''); } }
-function wijzig(groep, id, w){ if (sessie.rol === 'kijk') return; const oud = boek[groep][id]; boek[groep][id] = {...w, m:Math.max(Date.now(), (oud?.m || 0) + 1)}; }
+function wijzig(groep, id, w){ if (sessie.rol === 'kijk') return; zetIn(boek, groep, id, w); }
 function klaar(){ if (!bewaar()) zetStaat('Bewaren op toestel lukt niet', 1); else zetStaat('Opslaan...'); teken(); sync(); }
 const nieuwId = () => b64(crypto.getRandomValues(new Uint8Array(6)));
 
@@ -223,16 +260,22 @@ function beurt(id, d, metDatum){ const k = R.kid[id], s = R.stand(id, d), v = bo
   const kn = (w, t) => `<button class="knop klein${v === w ? ' aan' : ''}" aria-pressed="${v === w}" data-a="vink" data-id="${id}" data-d="${d}" data-s="${w}">${t}</button>`;
   return `<li class="beurt"><div class="wat"><b>${esc(k.naam)}</b><span class="zacht">${metDatum ? DAG[wd(d)] + ' ' + mid(d) + ', ' : ''}${eur(R.c(id, d))}</span><div><span class="vlek ${s}"></span>${STAND[s]}</div></div>${mag() ? `<div class="doe">${kan ? kn('ok', 'Gedaan') : ''}${kn('mis', 'Overgeslagen')}</div>` : ''}</li>`; }
 
+function stand2(r, id){ const k = r.kid[id], p = r.P[id], nog = p.tekort ? `Nog ${eur(p.tekort)} nodig.` : '';
+  if (k.soort === 'een') return [`${k.start < r.nu ? 'Was op' : 'Op'} ${lang(k.start)}`, nog || 'Helemaal betaald.'];
+  if (k.eind) return [`${k.eind < r.nu ? 'Gestopt op' : 'Stopt op'} ${lang(k.eind)}`, nog ? (p.tot ? `Betaald t/m ${lang(p.tot)}. ` : 'Nog niet betaald. ') + nog : 'Helemaal betaald.'];
+  return [p.tot ? `Betaald t/m ${lang(p.tot)}` : 'Nog niet betaald', p.tekort ? `Nog ${eur(p.tekort)} te betalen.` : p.n ? '' : p.tot ? 'De volgende keer is nog niet betaald.' : '']; }
+const verlengKnop = (k, cl) => `<button class="knop ${cl}" data-a="verleng" data-id="${k.id}">${k.soort === 'een' ? 'Betalen' : 'Verlengen'}</button>`;
+function kaart(k, max){ const p = R.P[k.id], [kop, sub] = stand2(R, k.id), g = p.gedaan.slice(-5), nr = p.vooruit.slice(0, max - g.length), meer = p.vooruit.length - nr.length;
+  const st = (d, s) => `<button class="strip ${s}" data-a="dag" data-d="${d}" aria-label="${lang(d)}, ${esc(k.naam)}, ${STAND[s]}">${dt(d).getUTCDate()}<span>${kort(dt(d).getUTCMonth())}</span></button>`;
+  return `<section class="kaart"><h2>${esc(k.naam)}</h2><p><b>${kop}</b></p>${sub ? `<p>${sub}</p>` : ''}${g.length + nr.length ? `<div class="strips">${g.map(x => st(x.d, R.stand(k.id, x.d))).join('')}${nr.map(x => st(x.d, 'vooruit')).join('')}</div>` : ''}<div class="onder"><span>${p.n ? `Nog ${keer(p.n)} betaald, ${eur(p.n * k.c)}${meer ? `. De eerste ${nr.length} staan hier.` : ''}` : 'Niets vooruitbetaald'}</span>${mag() ? verlengKnop(k, 'vol klein') : ''}</div></section>`; }
+const potBlok = () => R.pot ? `<section class="pot"><span><b>Restpotje</b><span class="zacht">Geld dat overbleef. Te gebruiken bij Verlengen.</span></span><span class="bedrag">${eur(R.pot)}</span></section>` : '';
 function vOverzicht(){
-  if (!R.klussen.length) return mag() ? `<div class="leeg"><h2>Begin met een klusje</h2><p>Bijvoorbeeld de vaatwasser, elke dinsdag, € 0,50. Daarna vul je in wat je betaalt.</p><button class="knop vol" data-a="klus">Klusje toevoegen</button></div>` : `<div class="leeg"><h2>Nog geen klusjes</h2><p>Zodra er een klusje is ingevuld, zie je het hier.</p></div>`;
-  const kop = R.saldo > 0 ? `Nog ${eur(R.saldo)} tegoed` : R.saldo < 0 ? `Nog ${eur(-R.saldo)} te betalen` : 'Tegoed is op';
-  const sub = R.tot ? `Betaald t/m ${lang(R.tot)}` : R.saldo > 0 ? 'Er staan geen klusjes meer gepland waar dit voor genoeg is.' : R.saldo < 0 ? 'Er is meer gedaan dan betaald.' : 'De volgende keer is nog niet betaald.';
-  const g = R.gedaan.slice(-5), nr = R.vooruit.slice(0, 20 - g.length), meer = R.vooruit.length - nr.length;
-  const st = (x, s) => `<button class="strip ${s}" data-a="dag" data-d="${x.d}" aria-label="${lang(x.d)}, ${esc(R.kid[x.id].naam)}, ${STAND[s]}">${dt(x.d).getUTCDate()}<span>${kort(dt(x.d).getUTCMonth())}</span></button>`;
+  if (!R.klussen.length) return (mag() ? `<div class="leeg"><h2>Begin met een klusje</h2><p>Bijvoorbeeld de vaatwasser: € 10,- in totaal, € 0,50 per keer, elke dinsdag. Je ziet meteen hoe lang dat loopt.</p><button class="knop vol" data-a="klus">Klusje toevoegen</button></div>` : `<div class="leeg"><h2>Nog geen klusjes</h2><p>Zodra er een klusje is ingevuld, zie je het hier.</p></div>`) + potBlok();
+  const loopt = R.klussen.filter(k => !R.P[k.id].voorbij);
   const ma = maandag(R.nu); let week = ''; for (let i = 0; i < 7; i++) for (const k of R.opDag(plus(ma, i))) week += beurt(k.id, plus(ma, i), 1);
   const oud = R.open.filter(x => x.d < ma);
-  return `<section class="kaart"><h2>${kop}</h2><p>${sub}</p>${g.length + nr.length ? `<div class="strips">${g.map(x => st(x, R.stand(x.id, x.d))).join('')}${nr.map(x => st(x, 'vooruit')).join('')}</div>` : ''}<div class="onder">${R.vooruit.length ? `Nog ${keer(R.vooruit.length)} vooruitbetaald${meer ? `, waarvan de eerste ${nr.length} hier staan` : ''}` : 'Geen klusjes vooruitbetaald'}</div></section>
-  ${mag() ? '<div class="acties"><button class="knop vol ruim" data-a="bet">Betaling toevoegen</button></div>' : ''}
+  return `${loopt.map(k => kaart(k, loopt.length > 1 ? 10 : 20)).join('') || '<div class="leeg"><h2>Alle klusjes zijn klaar</h2><p>Verleng een klusje onder Klusjes, of voeg een nieuw toe.</p></div>'}${potBlok()}
+  ${mag() ? '<div class="acties"><button class="knop ruim" data-a="klus">Klusje toevoegen</button></div>' : ''}
   ${oud.length ? `<section class="blok"><div class="rij"><h2>Nog niet afgevinkt</h2>${mag() ? `<button class="knop klein" data-a="allesok">Alle ${oud.length} gedaan</button>` : ''}</div><ul class="lijst">${oud.slice(-5).reverse().map(x => beurt(x.id, x.d, 1)).join('')}</ul>${oud.length > 5 ? `<p class="hulp">En nog ${oud.length - 5} eerder. Die staan in de kalender.</p>` : ''}</section>` : ''}
   <section class="blok"><div class="rij"><h2>Deze week</h2></div>${week ? `<ul class="lijst">${week}</ul>` : '<p class="zacht">Geen klusjes deze week.</p>'}</section>`;
 }
@@ -253,10 +296,12 @@ function vKalender(){
   return `<div class="seg">${['week','maand','jaar'].map(s => `<button data-a="soort" data-s="${s}" aria-pressed="${s === soort}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>
   <div class="blader"><h2>${titel[0].toUpperCase() + titel.slice(1)}</h2><button class="knop klein" data-a="blader" data-n="-1">Vorige</button><button class="knop klein" data-a="blader" data-n="1">Volgende</button></div>${inh}<div class="acties"><button class="knop klein" data-a="nu">Naar vandaag</button></div>`;
 }
-const patroon = k => k.soort === 'een' ? 'Eén keer, ' + lang(k.start) : (k.dagen.length === 7 ? 'Elke dag' : 'Elke ' + [...k.dagen].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(d => DAG[d]).join(', ')) + `, vanaf ${mid(k.start)} ${k.start.slice(0, 4)}` + (k.eind ? ` t/m ${mid(k.eind)} ${k.eind.slice(0, 4)}` : '');
-function betRij(x){ const i = `<span><b>${esc(x.nota || 'Betaling')}</b><span class="zacht">${lang(x.datum)}</span></span><span class="bedrag">${eur(x.c)}</span>`; return `<li class="tik">${mag() ? `<button class="regelknop" data-a="bet" data-id="${x.id}">${i}</button>` : `<div class="regelknop">${i}</div>`}</li>`; }
-function vKlusjes(){ return `<div class="rij"><h2>Klusjes</h2>${mag() ? '<button class="knop vol" data-a="klus">Klusje toevoegen</button>' : ''}</div>` + (R.klussen.length ? `<ul class="lijst">${R.klussen.map(k => { const i = `<span><b>${esc(k.naam)}</b><span class="zacht">${patroon(k)}</span></span><span class="bedrag">${eur(k.c)}</span>`; return `<li class="tik">${mag() ? `<button class="regelknop" data-a="klus" data-id="${k.id}">${i}</button>` : `<div class="regelknop">${i}</div>`}</li>`; }).join('')}</ul>` : '<p class="zacht">Er zijn nog geen klusjes.</p>'); }
-function vBetalingen(){ const jaren = [...new Set(R.bet.map(x => x.datum.slice(0, 4)))]; return `<div class="rij"><h2>Betalingen</h2>${mag() ? '<button class="knop vol" data-a="bet">Betaling toevoegen</button>' : ''}</div>` + (jaren.map(j => { const l = R.bet.filter(x => x.datum.startsWith(j)); return `<section class="dagblok"><div class="rij"><h3>${j}</h3><span class="bedrag">${eur(l.reduce((s, x) => s + x.c, 0))}</span></div><ul class="lijst">${l.map(betRij).join('')}</ul></section>`; }).join('') || '<p class="zacht">Er is nog niets betaald.</p>'); }
+const ritme = k => k.dagen.length === 7 ? 'elke dag' : 'elke ' + [...k.dagen].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(d => DAG[d]).join(', ');
+const patroon = k => k.soort === 'een' ? 'Eén keer' : ritme(k)[0].toUpperCase() + ritme(k).slice(1) + `, vanaf ${mid(k.start)} ${k.start.slice(0, 4)}`;
+function betRij(x){ const kn = x.k && R.kid[x.k]?.naam, wat = x.p ? (x.p === 'uit' ? 'Naar restpotje' : 'Uit restpotje') : kn || (x.k ? 'Verwijderd klusje' : 'Nog geen klusje gekozen');
+  const i = `<span><b>${esc(wat)}</b><span class="zacht">${lang(x.datum)}${x.p && kn ? ', ' + esc(kn) : ''}${x.nota ? ', ' + esc(x.nota) : ''}</span></span><span class="bedrag">${eur(x.c)}</span>`; return `<li class="tik">${mag() && x.p !== 'uit' ? `<button class="regelknop" data-a="bet" data-id="${x.id}">${i}</button>` : `<div class="regelknop">${i}</div>`}</li>`; }
+function vKlusjes(){ return `<div class="rij"><h2>Klusjes</h2>${mag() ? '<button class="knop vol" data-a="klus">Klusje toevoegen</button>' : ''}</div>` + (R.klussen.length ? `<ul class="lijst">${R.klussen.map(k => { const [a, b] = stand2(R, k.id); return `<li class="beurt"><div class="wat"><div class="rij" style="margin:0"><b>${esc(k.naam)}</b><span class="bedrag">${eur(k.c)}</span></div><span class="zacht">${patroon(k)}</span><div>${a}${b ? '. ' + b : ''}</div></div>${mag() ? `<div class="doe">${verlengKnop(k, 'vol klein')}<button class="knop klein" data-a="klus" data-id="${k.id}">Aanpassen</button></div>` : ''}</li>`; }).join('')}</ul>` : '<p class="zacht">Er zijn nog geen klusjes.</p>') + potBlok(); }
+function vBetalingen(){ const jaren = [...new Set(R.bet.map(x => x.datum.slice(0, 4)))]; return `<h2>Betalingen</h2>${mag() ? '<p class="hulp">Bijbetalen doe je met Verlengen bij het klusje. Tik op een betaling om hem te verbeteren.</p>' : ''}` + (jaren.map(j => { const l = R.bet.filter(x => x.datum.startsWith(j)); return `<section class="dagblok"><div class="rij"><h3>${j}</h3><span class="bedrag">${eur(l.reduce((s, x) => s + x.c, 0))}</span></div><ul class="lijst">${l.map(betRij).join('')}</ul></section>`; }).join('') || '<p class="zacht dagblok">Er is nog niets betaald.</p>') + potBlok() + (R.schuif.length ? `<ul class="lijst" style="margin-top:12px">${R.schuif.map(betRij).join('')}</ul>` : ''); }
 
 function teken(){
   if (!sessie) return deur();
@@ -294,25 +339,38 @@ async function deurOpen(f){
 function toon(h){ venster.innerHTML = `<div class="in">${h}</div>`; if (!venster.open) venster.showModal(); venster.scrollTop = 0; }
 const onder = (id, wat) => `<p class="fouttekst" id="vf" role="alert" hidden></p><div class="acties"><button class="knop vol ruim">Opslaan</button><button type="button" class="knop" data-a="sluit">Annuleren</button>${id ? `<button type="button" class="knop weg" data-a="wis" data-w="${wat}" data-id="${id}">Verwijderen</button>` : ''}</div>`;
 const vfout = (t, el) => { const e = document.getElementById('vf'); e.textContent = t; e.hidden = false; el?.focus(); };
+const keuze = (naam, w, opties) => `<div class="keus">${opties.map(([v, t, uit]) => `<label><input type="radio" name="${naam}" value="${v}"${v === w ? ' checked' : ''}${uit ? ' disabled' : ''}><span>${t}</span></label>`).join('')}</div>`;
 function vensterKlus(id){ const k = id ? boek.klus[id] : {naam:'', c:null, soort:'week', dagen:[], start:vandaag(), eind:''};
   toon(`<h2 id="vt">${id ? 'Klusje aanpassen' : 'Klusje toevoegen'}</h2><form id="klusform" data-id="${id || ''}"><label for="kn">Wat is het klusje?</label><input id="kn" maxlength="60" autocomplete="off" value="${esc(k.naam)}">
-  <label for="kc">Bedrag per keer</label><input id="kc" inputmode="decimal" autocomplete="off" placeholder="0,50" value="${k.c ? eur(k.c).slice(2) : ''}">
+  <div class="twee">${id ? '' : '<div><label for="kt">Totaalbedrag</label><input id="kt" inputmode="decimal" autocomplete="off" placeholder="10,-"></div>'}<div><label for="kc">Per keer</label><input id="kc" inputmode="decimal" autocomplete="off" placeholder="0,50" value="${k.c ? eur(k.c).slice(2) : ''}"></div></div>
   <label for="ks">Hoe vaak?</label><select id="ks"><option value="week">Elke week</option><option value="een"${k.soort === 'een' ? ' selected' : ''}>Eén keer</option></select>
   <div id="wekelijks"><fieldset><legend>Op welke dag?</legend><div class="dagen">${[1,2,3,4,5,6,0].map(d => `<label><input type="checkbox" name="dag" value="${d}" aria-label="${DAG[d]}"${k.dagen?.includes(d) ? ' checked' : ''}><span>${DAG[d].slice(0, 2)}</span></label>`).join('')}</div></fieldset></div>
-  <label for="kst" id="kstl">Vanaf</label><input id="kst" type="date" value="${k.start}"><div id="einddeel"><label for="ke">Tot en met</label><input id="ke" type="date" value="${k.eind || ''}"><p class="hulp">Laat leeg als het gewoon doorloopt.</p></div>${id ? '<p class="hulp">Een nieuw bedrag geldt voor wat nog niet is afgevinkt.</p>' : ''}${onder(id, 'klus')}</form>`); klusSoort(); }
-function klusSoort(){ const e = document.getElementById('ks').value === 'een'; document.getElementById('wekelijks').hidden = document.getElementById('einddeel').hidden = e; document.getElementById('kstl').textContent = e ? 'Op' : 'Vanaf'; }
-function bewaarKlus(f){ const id = f.dataset.id, oud = id ? boek.klus[id] : null, naam = f.kn.value.trim(), c = centen(f.kc.value), s = f.ks.value, dagen = [...f.querySelectorAll('[name=dag]:checked')].map(x => +x.value);
-  if (!naam) return vfout('Vul in wat het klusje is.', f.kn); if (!(c > 0)) return vfout('Vul een bedrag in, bijvoorbeeld 0,50.', f.kc); if (s === 'week' && !dagen.length) return vfout('Kies minstens één dag.'); if (!f.kst.value) return vfout('Kies een datum.', f.kst); if (s === 'week' && f.ke.value && f.ke.value < f.kst.value) return vfout('De einddatum ligt voor de begindatum.', f.ke);
-  const w = {naam, c, soort:s, dagen:s === 'week' ? dagen : [], start:f.kst.value}; if (s === 'week' && f.ke.value) w.eind = f.ke.value; if (oud?.vanaf) w.vanaf = oud.vanaf;
+  <label for="kst" id="kstl">Vanaf</label><input id="kst" type="date" value="${k.start}">
+  <div id="einddeel"><fieldset><legend>Is er een einddatum?</legend>${keuze('eind', k.eind ? 'ja' : 'nee', [['nee', 'Nee'], ['ja', 'Ja']])}</fieldset><div id="eindveld"><label for="ke">Stopt op</label><input id="ke" type="date" value="${k.eind || ''}"></div></div>
+  <p class="som" id="som" role="status" hidden></p>${onder(id, 'klus')}</form>`); klusSoort(); klusSom(); }
+function klusSoort(){ const f = document.getElementById('klusform'), e = f.ks.value === 'een'; document.getElementById('wekelijks').hidden = document.getElementById('einddeel').hidden = e; document.getElementById('eindveld').hidden = f.eind.value !== 'ja'; document.getElementById('kstl').textContent = e ? 'Op' : 'Vanaf'; }
+/* leest het formulier; geeft {fout, veld} of {w, betaald} */
+function leesKlus(f){ const id = f.dataset.id, oud = id ? boek.klus[id] : null, naam = f.kn.value.trim(), c = centen(f.kc.value), s = f.ks.value, dagen = [...f.querySelectorAll('[name=dag]:checked')].map(x => +x.value), metEind = s === 'week' && f.eind.value === 'ja', tt = f.kt?.value.trim(), betaald = tt ? centen(tt) : 0;
+  const nee = (fout, veld) => ({fout, veld});
+  if (isNaN(betaald)) return nee('Vul het totaalbedrag in, bijvoorbeeld 10,-. Leeg laten mag ook.', f.kt); if (!(c > 0)) return nee('Vul in wat het per keer kost, bijvoorbeeld 0,50.', f.kc); if (s === 'week' && !dagen.length) return nee('Kies minstens één dag.'); if (!f.kst.value) return nee('Kies een datum.', f.kst);
+  if (metEind && !f.ke.value) return nee('Kies de einddatum.', f.ke); if (metEind && f.ke.value < f.kst.value) return nee('De einddatum ligt voor de begindatum.', f.ke);
+  const w = {naam, c, soort:s, dagen:s === 'week' ? dagen : [], start:f.kst.value}; if (metEind) w.eind = f.ke.value; if (oud?.vanaf) w.vanaf = oud.vanaf;
   // andere dag gekozen terwijl er al is afgevinkt: het nieuwe ritme gaat vandaag in, het verleden blijft staan
   if (oud && s === 'week' && [...oud.dagen].sort().join() !== [...dagen].sort().join() && Object.entries(boek.vink).some(([k, v]) => v.s && k.startsWith(id + '|'))) w.vanaf = vandaag();
-  wijzig('klus', id || nieuwId(), w); venster.close(); klaar(); }
-function vensterBet(id){ const b = id ? boek.bet[id] : {c:null, datum:vandaag(), nota:''};
-  toon(`<h2 id="vt">${id ? 'Betaling aanpassen' : 'Betaling toevoegen'}</h2><form id="betform" data-id="${id || ''}"><label for="bc">Bedrag</label><input id="bc" inputmode="decimal" autocomplete="off" placeholder="10,-" value="${b.c ? eur(b.c).slice(2) : ''}"><label for="bd">Betaald op</label><input id="bd" type="date" value="${b.datum}"><label for="bn">Notitie (mag leeg)</label><input id="bn" maxlength="80" autocomplete="off" value="${esc(b.nota || '')}"><p class="som" id="som" role="status" hidden></p>${onder(id, 'bet')}</form>`); som(); }
-function som(){ const f = document.getElementById('betform'), c = centen(f.bc.value), el = document.getElementById('som'); if (!(c > 0)){ el.hidden = true; return; }
-  const r = reken({...boek, bet:{...boek.bet, [f.dataset.id || '_']:{c, datum:f.bd.value || vandaag(), m:0}}}, vandaag()); el.hidden = false;
-  el.textContent = !r.klussen.length ? 'Voeg eerst een klusje toe, dan zie je tot wanneer dit genoeg is.' : r.tot ? `Tegoed wordt ${eur(r.saldo)}. Genoeg voor ${keer(r.vooruit.length)}, t/m ${lang(r.tot)}.` : r.saldo < 0 ? `Daarna is er nog ${eur(-r.saldo)} te betalen.` : `Tegoed wordt ${eur(r.saldo)}. Daar valt geen gepland klusje onder.`; }
-function bewaarBet(f){ const c = centen(f.bc.value); if (!(c > 0)) return vfout('Vul een bedrag in, bijvoorbeeld 10,-.', f.bc); if (!f.bd.value) return vfout('Kies een datum.', f.bd); wijzig('bet', f.dataset.id || nieuwId(), {c, datum:f.bd.value, nota:f.bn.value.trim()}); venster.close(); klaar(); }
+  return naam ? {w, betaald} : {w, betaald, fout:'Vul in wat het klusje is.', veld:f.kn}; }
+function zin(oud, r, id){ const k = r.kid[id], p = r.P[id], [a, b] = stand2(r, id), bij = r.pot - oud.pot; return (p.n ? `${keer(p.n)}, ${k.soort === 'een' ? 'op' : ritme(k) + ', t/m'} ${lang(k.soort === 'een' ? k.start : p.tot)}. ` : a + '. ') + (k.eind && p.n ? a + '. ' : '') + (p.tekort ? `Nog ${eur(p.tekort)} nodig. ` : '') + (bij > 0 ? `${eur(bij)} gaat naar het restpotje.` : bij < 0 ? `Er gaat ${eur(-bij)} uit het restpotje.` : ''); }
+function klusSom(){ const f = document.getElementById('klusform'), x = leesKlus(f), el = document.getElementById('som'); el.hidden = !x.w; if (!x.w) return; const id = f.dataset.id || '_'; el.textContent = zin(reken(boek, vandaag()), reken(metKlus(boek, id, x.w, x.betaald, vandaag()), vandaag()), id); }
+function bewaarKlus(f){ const x = leesKlus(f); if (x.fout) return vfout(x.fout, x.veld); boek = metKlus(boek, f.dataset.id || nieuwId(), x.w, x.betaald, vandaag()); koppel(boek); venster.close(); klaar(); }
+function vensterVerleng(id){ const k = boek.klus[id], [a, b] = stand2(R, id); toon(`<h2 id="vt">${esc(k.naam)} ${k.soort === 'een' ? 'betalen' : 'verlengen'}</h2><p class="hulp">${a}${b ? '. ' + b : ''}</p><form id="geldform" data-id="${id}">
+  <fieldset><legend>Waar komt het geld vandaan?</legend>${keuze('bron', 'nieuw', [['nieuw', 'Nieuw geld'], ['pot', `Restpotje, ${eur(R.pot)}`, R.pot <= 0]])}</fieldset>
+  <label for="gc">Bedrag</label><input id="gc" inputmode="decimal" autocomplete="off" placeholder="5,-"><div id="nieuwdeel"><label for="gd">Betaald op</label><input id="gd" type="date" value="${vandaag()}"><label for="gn">Notitie (mag leeg)</label><input id="gn" maxlength="80" autocomplete="off"></div>
+  ${k.eind ? `<fieldset><legend>Schuift de einddatum mee op?</legend>${keuze('schuif', 'ja', [['ja', 'Ja'], ['nee', 'Nee']])}</fieldset>` : ''}<p class="som" id="som" role="status" hidden></p>${onder('')}</form>`); }
+function leesGeld(f){ const c = centen(f.gc.value), pot = f.bron.value === 'pot'; if (!(c > 0)) return {fout:'Vul een bedrag in, bijvoorbeeld 5,-.', veld:f.gc}; if (pot && c > R.pot) return {fout:`In het restpotje zit ${eur(R.pot)}.`, veld:f.gc}; if (!pot && !f.gd.value) return {fout:'Kies een datum.', veld:f.gd}; return {g:{c, pot, datum:f.gd.value, nota:f.gn.value.trim(), schuif:f.schuif?.value === 'ja'}}; }
+function geldSom(){ const f = document.getElementById('geldform'), x = leesGeld(f), el = document.getElementById('som'), id = f.dataset.id; document.getElementById('nieuwdeel').hidden = f.bron.value === 'pot'; el.hidden = !f.gc.value; el.textContent = x.fout || zin(R, reken(metGeld(boek, id, x.g, vandaag()), vandaag()), id); }
+function bewaarGeld(f){ const x = leesGeld(f); if (x.fout) return vfout(x.fout, x.veld); boek = metGeld(boek, f.dataset.id, x.g, vandaag()); venster.close(); klaar(); }
+function vensterBet(id){ const b = boek.bet[id];
+  toon(`<h2 id="vt">${b.p ? 'Uit restpotje' : 'Betaling aanpassen'}</h2><form id="betform" data-id="${id}">${b.p ? `<p class="hulp">${eur(b.c)} voor ${esc(R.kid[b.k]?.naam || 'verwijderd klusje')}. Verwijder je dit, dan gaat het geld terug naar het restpotje.</p><p class="fouttekst" id="vf" hidden></p><div class="acties"><button type="button" class="knop ruim" data-a="sluit">Sluiten</button><button type="button" class="knop weg" data-a="wis" data-w="bet" data-id="${id}">Verwijderen</button></div>` : `<label for="bk">Klusje</label><select id="bk">${R.kid[b.k] ? '' : '<option value="">Nog geen klusje gekozen</option>'}${R.klussen.map(k => `<option value="${k.id}"${k.id === b.k ? ' selected' : ''}>${esc(k.naam)}</option>`).join('')}</select><label for="bc">Bedrag</label><input id="bc" inputmode="decimal" autocomplete="off" value="${eur(b.c).slice(2)}"><label for="bd">Betaald op</label><input id="bd" type="date" value="${b.datum}"><label for="bn">Notitie (mag leeg)</label><input id="bn" maxlength="80" autocomplete="off" value="${esc(b.nota || '')}">${onder(id, 'bet')}`}</form>`); }
+function bewaarBet(f){ const id = f.dataset.id, c = centen(f.bc.value); if (!(c > 0)) return vfout('Vul een bedrag in, bijvoorbeeld 10,-.', f.bc); if (!f.bd.value) return vfout('Kies een datum.', f.bd); const w = {...boek.bet[id], c, datum:f.bd.value, nota:f.bn.value.trim()}; if (f.bk.value) w.k = f.bk.value; wijzig('bet', id, w); venster.close(); klaar(); }
 let dagOpen = null;
 function vensterDag(d){ dagOpen = d; const k = R.opDag(d), b = R.bet.filter(x => x.datum === d); toon(`<h2 id="vt">${lang(d)}</h2><div class="dagblok">${k.length || b.length ? `<ul class="lijst">${k.map(x => beurt(x.id, d)).join('')}${b.map(betRij).join('')}</ul>` : '<p class="zacht">Geen klusjes of betalingen op deze dag.</p>'}</div><div class="acties"><button class="knop ruim" data-a="sluit">Sluiten</button></div>`); }
 function vensterMenu(){ toon(`<h2 id="vt">Menu</h2>${mag() ? `<form id="naamform"><label for="mn">Voor wie is het boek?</label><input id="mn" maxlength="30" autocomplete="off" value="${esc(boek.inst.naam?.w)}"><div class="acties"><button class="knop">Naam opslaan</button></div></form><p class="lab">Kijklink</p><p>Wie deze link opent, ziet alles maar krijgt geen knoppen om iets te veranderen. Stuur hem alleen naar wie mag meekijken.</p><div class="acties"><button class="knop" data-a="link">Kijklink kopiëren</button></div><input id="linkveld" readonly aria-label="Kijklink" hidden style="margin-top:12px">` : '<p class="blok" style="margin-top:12px">Je kijkt mee. Alleen de eigenaar kan iets veranderen.</p>'}<div class="acties" style="margin-top:32px"><button class="knop vol ruim" data-a="sluit">Sluiten</button><button class="knop weg" data-a="uit">Uitloggen</button></div><p class="hulp">Versie ${VERSIE}</p>`); }
@@ -324,16 +382,16 @@ const doe = {
   blader(x){ const n = +x.n; if (soort === 'week') bij = plus(bij, 7 * n); else { const j = +bij.slice(0, 4), m = +bij.slice(5, 7) - 1; bij = iso(new Date(Date.UTC(soort === 'jaar' ? j + n : j, soort === 'jaar' ? m : m + n, 1))); } teken(); },
   vink(x){ const sl = x.id + '|' + x.d, uit = boek.vink[sl]?.s === x.s; wijzig('vink', sl, uit ? {s:null} : x.s === 'ok' ? {s:'ok', c:boek.klus[x.id].c} : {s:'mis'}); klaar(); if (venster.open && dagOpen){ const y = venster.scrollTop; vensterDag(dagOpen); venster.scrollTop = y; venster.querySelector(`[data-id="${x.id}"][data-s="${x.s}"]`)?.focus(); } },
   allesok(x, b){ if (!b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Zeker weten?'; return; } const ma = maandag(R.nu); for (const o of R.open.filter(o => o.d < ma)) wijzig('vink', o.id + '|' + o.d, {s:'ok', c:o.c}); klaar(); },
-  klus(x){ vensterKlus(x.id); }, bet(x){ vensterBet(x.id); }, dag(x){ vensterDag(x.d); }, menu(){ vensterMenu(); }, sluit(){ venster.close(); },
-  wis(x, b){ if (!b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Zeker weten?'; if (x.w === 'klus') vfout('Hiermee verdwijnen ook de afgevinkte dagen van dit klusje. Wil je alleen stoppen, vul dan een einddatum in.'); return; } wijzig(x.w, x.id, {...boek[x.w][x.id], weg:1}); venster.close(); klaar(); },
+  klus(x){ vensterKlus(x.id); }, verleng(x){ vensterVerleng(x.id); }, bet(x){ vensterBet(x.id); }, dag(x){ vensterDag(x.d); }, menu(){ vensterMenu(); }, sluit(){ venster.close(); },
+  wis(x, b){ if (!b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Zeker weten?'; if (x.w === 'klus') vfout('Hiermee verdwijnen ook de afgevinkte dagen. Het betaalde geld gaat naar het restpotje. Wil je alleen stoppen, vul dan een einddatum in.'); return; } wijzig(x.w, x.id, {...boek[x.w][x.id], weg:1}); venster.close(); klaar(); },
   async link(x, b){ const l = location.href.split('#')[0] + '#kijk=' + sessie.id + '.' + sessie.k; try { await navigator.clipboard.writeText(l); b.textContent = 'Gekopieerd'; } catch (_){ const v = document.getElementById('linkveld'); v.hidden = false; v.value = l; v.select(); } },
   async uit(x, b){ if (mag() && netstaat.t !== 'Opgeslagen' && !b.dataset.zeker){ b.dataset.zeker = 1; b.textContent = 'Toch uitloggen? Niet alles is online opgeslagen'; return; } sessie = boek = null; kast.zet('sessie', null); kast.zet('boek', null); venster.close(); deurstand = 'open'; deur(); proef(); },
   deur(x){ deurstand = x.s; deur(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) doe[b.dataset.a]({...b.dataset}, b); else if (e.target === venster) venster.close(); });
 venster.addEventListener('close', () => { dagOpen = null; });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'deurform') deurOpen(f); else if (f.id === 'klusform') bewaarKlus(f); else if (f.id === 'betform') bewaarBet(f); else if (f.id === 'naamform'){ wijzig('inst', 'naam', {w:f.mn.value.trim()}); venster.close(); klaar(); } });
-document.addEventListener('input', e => { if (e.target.form?.id === 'betform') som(); else if (e.target.id === 'ks') klusSoort(); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.id === 'deurform') deurOpen(f); else if (f.id === 'klusform') bewaarKlus(f); else if (f.id === 'geldform') bewaarGeld(f); else if (f.id === 'betform' && f.bc) bewaarBet(f); else if (f.id === 'naamform'){ wijzig('inst', 'naam', {w:f.mn.value.trim()}); venster.close(); klaar(); } });
+document.addEventListener('input', e => { const f = e.target.form?.id; if (f === 'geldform') geldSom(); else if (f === 'klusform'){ klusSoort(); klusSom(); } });
 const wakker = () => { if (!sessie || document.hidden) return; if (R && R.nu !== vandaag()) teken(); sync(); };
 document.addEventListener('visibilitychange', wakker); addEventListener('online', wakker); setInterval(wakker, 30000);
 async function proef(){ try { await net('test', {'.sv':'timestamp'}); opslagtekst = 'Opslag werkt. Alles wordt versleuteld bewaard.'; } catch (e){ opslagtekst = e.geweigerd ? 'Online opslag is geweigerd. Een boek blijft dan alleen op dit toestel.' : 'Geen verbinding met de opslag.'; } const el = document.getElementById('opslag'); if (el) el.textContent = opslagtekst; }
