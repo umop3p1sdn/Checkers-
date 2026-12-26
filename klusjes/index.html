@@ -46,11 +46,11 @@ main{padding:20px 16px calc(var(--nav) + 40px + env(safe-area-inset-bottom));max
 .kaart h2{font-size:28px;overflow-wrap:anywhere}
 .kaart p{font-size:18px;margin-top:4px}
 .strips{display:grid;grid-template-columns:repeat(5,1fr);margin:18px 0 0;border-top:2px dashed var(--roze2)}
-.strip{border:0;border-bottom:2px dashed var(--roze2);border-right:2px dashed var(--roze2);background:none;color:var(--inkt);height:58px;padding:0;font-weight:600;font-size:16px;line-height:1.1}
+.strip{border:0;border-bottom:2px dashed var(--roze2);border-right:2px dashed var(--roze2);background-color:#0000;color:var(--inkt);height:58px;padding:0;font-weight:600;font-size:16px;line-height:1.1}
 .strip:nth-child(5n){border-right:0}
 .strip span{display:block;font-weight:400;font-size:14px}
-.strip.gedaan,.strip.schuld{background:var(--inkt);color:#fff}
-.strip.schuld{background:var(--geel);color:var(--tekst)}
+.strip.gedaan,.strip.schuld,.strip.mis,.strip.gedaan span,.strip.schuld span,.strip.mis span{color:#0F1C48;font-weight:700}
+.strip.meer{display:grid;place-content:center;text-align:center}
 .kaart .onder{padding:12px 0 18px;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .kaart p b{font-weight:600}
 .pot{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--lijn);border-left:6px solid var(--geel);padding:12px 14px;margin-top:16px}
@@ -73,27 +73,24 @@ main{padding:20px 16px calc(var(--nav) + 40px + env(safe-area-inset-bottom));max
 .beurt b{font-weight:600;display:block}
 .beurt .doe{display:flex;gap:8px}
 .vlek{display:inline-block;width:18px;height:18px;border-radius:3px;margin-right:7px;vertical-align:-4px;border:2px solid var(--inkt)}
-.vlek.gedaan{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat var(--inkt)}.vlek.schuld{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%231A2340' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat var(--geel);border-color:#7A5B00}.vlek.vooruit{background:var(--roze);border-color:#C9607C}
-.vlek.onbetaald{background:#fff;border-color:#7E89A8}.vlek.open{background:#fff;border-style:dashed}.vlek.mis{border-color:#7E89A8;background:linear-gradient(#56607F,#56607F) center/60% 3px no-repeat,#fff}
+.vlek.vooruit{background:var(--roze);border-color:#C9607C}
+.vlek.onbetaald{background:#fff;border-color:#7E89A8}.vlek.open{background:#fff;border-style:dashed}
 .regelknop{display:flex;width:100%;gap:12px;align-items:center;justify-content:space-between;text-align:left;border:0;background:none;padding:14px;min-height:56px}
 .lijst>li.tik{padding:0}
 .regelknop b{font-weight:600;display:block;overflow-wrap:anywhere}
 .bedrag{font-weight:600;white-space:nowrap}
 .leeg{background:#fff;border:1px dashed #8C98B8;border-radius:6px;padding:20px 18px}
 .leeg p{margin:4px 0 14px}
-.uitv{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding-right:10px;font-weight:600;color:var(--inkt);cursor:pointer}
-.uitv input{appearance:none;-webkit-appearance:none;width:30px;height:30px;min-height:0;padding:0;margin:0;border:2px solid var(--inkt);border-radius:6px;background:#fff;cursor:pointer}
-.uitv input:checked{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat var(--inkt)}
+.kok,.kmis{padding:0 12px}
+.kok[aria-pressed=true]{background:#1B7A3C;border-color:#1B7A3C;color:#fff}
+.kmis[aria-pressed=true]{background:var(--rood);border-color:var(--rood);color:#fff}
 .beurt .opm{flex:1 1 100%;min-height:44px;font-size:16px;border-color:var(--lijn)}
 .opm::placeholder{color:#66708E;opacity:1}
 .opmtekst{flex:1 1 100%;overflow-wrap:anywhere}
 u{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rood);text-decoration:none}
 .uitleg u{margin:0 12px 1px 5px}
-.strip{position:relative}
-.strip em{display:block;height:15px;margin-top:1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.strip.schuld em{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%231A2340' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .datums{display:flex;flex-wrap:wrap;gap:6px}
-.datums button{display:flex;align-items:center;gap:4px;min-height:38px;min-width:44px;justify-content:center;padding:0 7px;border:1px solid var(--lijn);border-radius:5px;background:#fff;font-weight:600;font-size:16px}
+.datums button{display:flex;background-color:#fff;align-items:center;gap:4px;min-height:38px;min-width:44px;justify-content:center;padding:0 7px;border:1px solid var(--lijn);border-radius:5px;font-weight:600;font-size:16px}
 .datums i{width:18px;height:18px;border-radius:3px;border:2px solid transparent}
 .dag .top u{margin-top:4px}
 .dat td{border-top:0;padding-top:0;white-space:normal}
@@ -106,11 +103,11 @@ u{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--r
 .blader h2{flex:1;font-size:20px}
 .maand{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .maand .dn{text-align:center;font-size:15px;color:var(--zacht);font-weight:600}
-.dag{border:1px solid var(--lijn);background:#fff;border-radius:4px;height:66px;padding:4px;display:flex;flex-direction:column;gap:3px;text-align:left;font-weight:600;font-size:15px;line-height:1.1;overflow:hidden}
+.dag{border:1px solid var(--lijn);background-color:#fff;border-radius:4px;height:66px;padding:4px;display:flex;flex-direction:column;gap:3px;text-align:left;font-weight:600;font-size:15px;line-height:1.1;overflow:hidden}
 .dag.nu{border:2px solid var(--inkt);padding:3px}
 .dag .top{display:flex;justify-content:space-between;flex-wrap:wrap}
 .dag i{flex:1;min-height:5px;border-radius:2px;border:2px solid transparent}
-i.gedaan{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat var(--inkt)}i.schuld{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.8' fill='none' stroke='%231A2340' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat var(--geel);border-color:#7A5B00!important}i.vooruit{background:var(--roze2)}i.onbetaald{border-color:#7E89A8!important}i.open{border:2px dashed var(--inkt)!important}i.mis{background:linear-gradient(#56607F,#56607F) center/60% 3px no-repeat,#fff;border-color:#C9D2E1!important}
+i.vooruit{background:var(--roze2)}i.onbetaald{border-color:#7E89A8!important}i.open{border:2px dashed var(--inkt)!important}
 .dag .plus{color:var(--rood);font-size:14px}
 .uitleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;padding:0;list-style:none;font-size:15px}
 table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--lijn)}
@@ -124,6 +121,18 @@ td.nul{color:#66708E}
 .tekstknop{border:0;background:none;padding:6px 0;margin:-6px 0;min-height:36px;text-decoration:underline;text-underline-offset:3px;color:var(--inkt);font-weight:600}
 .dagblok{margin-top:14px}
 .dagblok h3{font-size:16px;font-weight:600;margin-bottom:6px}
+/* een teken voor alle plekken: groene vink of rood kruis, de datum staat er leesbaar bovenop */
+.gedaan,.schuld,.mis{background-position:center;background-repeat:no-repeat;background-size:contain}
+.gedaan{background-color:#E4F5E9;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.8l3.7 3.7L13.5 4' fill='none' stroke='%232FAE5B' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.schuld{background-color:var(--geel);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.8l3.7 3.7L13.5 4' fill='none' stroke='%231B7A3C' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.mis{background-color:#FDE9EC;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' fill='none' stroke='%23E8566B' stroke-opacity='.6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+i.gedaan,.vlek.gedaan{border-color:#2FAE5B;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.8l3.7 3.7L13.5 4' fill='none' stroke='%231B7A3C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+i.schuld,.vlek.schuld{border-color:#7A5B00}
+i.mis,.vlek.mis{border-color:#E8566B;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' fill='none' stroke='%23C22A44' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.dag.gedaan,.datums .gedaan{border-color:#2FAE5B}.dag.mis,.datums .mis{border-color:#E8566B}.dag.nu{border-color:var(--inkt)}
+.strip.gedaan,.dag.gedaan,.datums button.gedaan{background-color:#E4F5E9}
+.strip.schuld,.dag.schuld,.datums button.schuld{background-color:var(--geel)}
+.strip.mis,.dag.mis,.datums button.mis{background-color:#FDE9EC}
 /* venster */
 dialog{border:0;padding:0;width:min(520px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0;border-radius:12px 12px 0 0;color:var(--tekst);background:#fff;overflow:auto}
 dialog::backdrop{background:#101a3f99}
@@ -170,7 +179,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:16px 0 6px}
 <dialog id="venster" aria-labelledby="vt"></dialog>
 <script>
 'use strict';
-const VERSIE = 3;
+const VERSIE = 4;
 /* ---------- datum en geld (datums zijn altijd tekst: 2026-12-29) ---------- */
 const DAG = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'], MND = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 const kort = m => MND[m] === 'maart' ? 'mrt' : MND[m].slice(0, 3);
@@ -189,16 +198,23 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const leegBoek = naam => ({inst:{naam:{w:naam, m:Date.now()}}, klus:{}, bet:{}, vink:{}});
 const levend = g => Object.entries(g || {}).filter(([, x]) => !x.weg).map(([id, x]) => ({id, ...x}));
 const valtOp = (k, d) => k.soort === 'een' ? d === k.start : d >= k.start && (!k.vanaf || d >= k.vanaf) && (!k.eind || d <= k.eind) && k.dagen.includes(wd(d));
+/* elke overgeslagen keer geeft achteraan een extra datum. De ingevulde einddatum blijft bewaard, de echte wordt hier uitgerekend */
+function echtEind(b, id, k, eind){ const mis = new Set(Object.entries(b.vink || {}).filter(([sl, v]) => v.s === 'mis' && sl.startsWith(id + '|')).map(([sl]) => sl.slice(id.length + 1)));
+  let extra = [...mis].filter(d => d >= k.start && d <= eind && ((k.vanaf && d < k.vanaf) || k.dagen.includes(wd(d)))).length, tot = eind;
+  for (let d = plus(eind, 1); extra > 0; d = plus(d, 1)) if (k.dagen.includes(wd(d)) && !(k.vanaf && d < k.vanaf)){ tot = d; if (!mis.has(d)) extra--; } return tot; }
+/* andersom: welke einddatum hoort erbij om precies op 'doel' uit te komen */
+function ruwEind(b, id, k, doel){ let e = doel; while (e > k.start && echtEind(b, id, k, e) > doel) e = plus(e, -1); return e; }
 /* geld in 'bet': k = klusje. Zonder p is het nieuw geld, p 'uit' gaat van het klusje naar het restpotje, p 'in' van het restpotje naar het klusje */
 function reken(b, nu){
   const klussen = levend(b.klus).sort((x, y) => x.naam.localeCompare(y.naam)), alles = levend(b.bet).sort((x, y) => y.datum.localeCompare(x.datum) || y.m - x.m), bet = alles.filter(x => !x.p), schuif = alles.filter(x => x.p);
+  for (const k of klussen) if (k.eind && k.soort !== 'een'){ k.ruw = k.eind; k.eind = echtEind(b, k.id, k, k.eind); }
   const kid = Object.fromEntries(klussen.map(k => [k.id, k])), staat = {}, perDag = {}, gedaan = [], open = [], P = {};
   for (const [sl, v] of Object.entries(b.vink || {})){ const [id, d] = sl.split('|'); if (!v.s || !kid[id]) continue; (perDag[d] = perDag[d] || []).push(id); if (v.s === 'ok') gedaan.push({id, d, c:v.c}); else staat[sl] = 'mis'; }
   gedaan.sort((x, y) => x.d.localeCompare(y.d) || x.id.localeCompare(y.id));
   let pot = 0; const geld = {};
   for (const x of alles){ const leeft = x.k && kid[x.k]; if (x.p) pot += x.p === 'uit' ? x.c : -x.c; const n = x.p === 'uit' ? -x.c : x.c; if (leeft) geld[x.k] = (geld[x.k] || 0) + n; else pot += n; }
   for (const k of klussen){
-    const p = P[k.id] = {tot:null, n:0, tekort:0, vooruit:[], gedaan:gedaan.filter(g => g.id === k.id)}, vastEind = k.soort === 'een' || !!k.eind; let beurs = geld[k.id] || 0, op = false;
+    const p = P[k.id] = {tot:null, n:0, tekort:0, vooruit:[], mis:Object.keys(staat).filter(sl => staat[sl] === 'mis' && sl.startsWith(k.id + '|')).map(sl => sl.split('|')[1]), gedaan:gedaan.filter(g => g.id === k.id)}, vastEind = k.soort === 'een' || !!k.eind; let beurs = geld[k.id] || 0, op = false;
     p.saldo = beurs - p.gedaan.reduce((s, g) => s + g.c, 0);
     for (const g of p.gedaan){ if (!op && beurs >= g.c){ beurs -= g.c; p.tot = g.d; } else op = true; staat[k.id + '|' + g.d] = op ? 'schuld' : 'gedaan'; }
     let rest = Math.max(p.saldo, 0); p.tekort = Math.max(-p.saldo, 0); op = false;
@@ -226,7 +242,7 @@ function metKlus(b, id, w, betaald, nu){ const n = kopie(b), oud = n.klus[id], r
 function metGeld(b, id, g, nu){ const n = kopie(b), r = reken(n, nu), k = n.klus[id];
   for (const x of g.pot ? r.klussen : [k && r.kid[id]]) naarPot(n, r, x.id, nu);
   zetIn(n, 'bet', nieuwId(), g.pot ? {c:g.c, datum:nu, k:id, p:'in'} : {c:g.c, datum:g.datum, nota:g.nota, k:id});
-  if (g.schuif && k.eind){ const los = {...k}; delete los.eind; if (k.eind < nu) los.vanaf = nu; const t = kopie(n); t.klus[id] = los; const tot = reken(t, nu).P[id].tot; if (tot > k.eind) zetIn(n, 'klus', id, {...los, eind:tot}); }
+  if (g.schuif && k.eind){ const los = {...k}; delete los.eind; const nuEind = r.kid[id].eind; if (nuEind < nu) los.vanaf = nu; const t = kopie(n); t.klus[id] = los; const tot = reken(t, nu).P[id].tot; if (tot > nuEind) zetIn(n, 'klus', id, {...los, eind:ruwEind(n, id, los, tot)}); }
   return n; }
 /* betalingen uit versie 1 hebben nog geen klusje: is er maar een klusje, dan horen ze daarbij */
 function koppel(b){ const k = levend(b.klus); if (k.length === 1) for (const x of levend(b.bet)) if (!x.k && !x.p){ const {id, ...w} = x; zetIn(b, 'bet', id, {...w, k:k[0].id}); } }
@@ -273,9 +289,10 @@ const STAND = {gedaan:'Uitgevoerd en betaald', schuld:'Uitgevoerd, nog te betale
 const keer = n => n + ' keer';
 
 function beurt(id, d, metDatum){ const k = R.kid[id], s = R.stand(id, d), v = boek.vink[id + '|' + d] || {}, ref = `data-id="${id}" data-d="${d}"`;
-  return `<li class="beurt"><div class="wat"><b>${esc(k.naam)}</b><span class="zacht">${metDatum ? DAG[wd(d)] + ' ' + mid(d) + ', ' : ''}${eur(R.c(id, d))}</span><div><span class="vlek ${s}"></span>${STAND[s]}</div></div>${mag() ? `<div class="doe">${d <= R.nu ? `<label class="uitv"><input type="checkbox" data-a="vink" ${ref} data-s="ok"${v.s === 'ok' ? ' checked' : ''}><span>Uitgevoerd</span></label>` : ''}<button class="knop klein${v.s === 'mis' ? ' aan' : ''}" aria-pressed="${v.s === 'mis'}" data-a="vink" ${ref} data-s="mis">Overgeslagen</button></div><input class="opm" data-o="1" ${ref} maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Opmerking" aria-label="Opmerking bij ${esc(k.naam)}, ${lang(d)}" value="${esc(v.o)}">` : v.o ? `<p class="opmtekst">${esc(v.o)}</p>` : ''}</li>`; }
+  return `<li class="beurt"><div class="wat"><b>${esc(k.naam)}</b><span class="zacht">${metDatum ? DAG[wd(d)] + ' ' + mid(d) + ', ' : ''}${eur(R.c(id, d))}</span><div><span class="vlek ${s}"></span>${STAND[s]}</div></div>${mag() ? `<div class="doe">${[['ok', 'Uitgevoerd'], ['mis', 'Overgeslagen']].map(([w, t]) => `<button class="knop klein k${w}" aria-pressed="${v.s === w}" data-a="vink" ${ref} data-s="${w}">${t}</button>`).join('')}</div><input class="opm" data-o="1" ${ref} maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Opmerking" aria-label="Opmerking bij ${esc(k.naam)}, ${lang(d)}" value="${esc(v.o)}">` : v.o ? `<p class="opmtekst">${esc(v.o)}</p>` : ''}</li>`; }
 /* opmerking bewaren zonder opnieuw te tekenen: anders verdwijnt de knop waar je net op tikt */
 function bewaarOpm(el){ if (!sessie || !mag()) return; const sl = el.dataset.id + '|' + el.dataset.d, oud = boek.vink[sl], o = el.value.trim(); if (o === (oud?.o || '')) return; const w = {...(oud || {s:null}), o}; if (!o) delete w.o; wijzig('vink', sl, w); zetStaat(bewaar() ? 'Opslaan...' : 'Bewaren op toestel lukt niet', !bewaar()); sync(); }
+const alleen = st => st.length === 1 && ['gedaan', 'schuld', 'mis'].includes(st[0]) ? ' ' + st[0] : '';
 const heeftOpm = d => R.klussen.some(k => boek.vink[k.id + '|' + d]?.o);
 
 function stand2(r, id){ const k = r.kid[id], p = r.P[id], nog = p.tekort ? `Nog ${eur(p.tekort)} nodig.` : '';
@@ -283,16 +300,16 @@ function stand2(r, id){ const k = r.kid[id], p = r.P[id], nog = p.tekort ? `Nog 
   if (k.eind) return [`${k.eind < r.nu ? 'Gestopt op' : 'Stopt op'} ${lang(k.eind)}`, nog ? (p.tot ? `Betaald t/m ${lang(p.tot)}. ` : 'Nog niet betaald. ') + nog : 'Helemaal betaald.'];
   return [p.tot ? `Betaald t/m ${lang(p.tot)}` : 'Nog niet betaald', p.tekort ? `Nog ${eur(p.tekort)} te betalen.` : p.n ? '' : p.tot ? 'De volgende keer is nog niet betaald.' : '']; }
 const verlengKnop = (k, cl) => `<button class="knop ${cl}" data-a="verleng" data-id="${k.id}">${k.soort === 'een' ? 'Betalen' : 'Verlengen'}</button>`;
-function kaart(k, max){ const p = R.P[k.id], [kop, sub] = stand2(R, k.id), g = p.gedaan.slice(-5), nr = p.vooruit.slice(0, max - g.length), meer = p.vooruit.length - nr.length;
-  const st = (d, s) => `<button class="strip ${s}" data-a="dag" data-d="${d}" aria-label="${lang(d)}, ${esc(k.naam)}, ${STAND[s]}">${dt(d).getUTCDate()}<span>${kort(dt(d).getUTCMonth())}</span>${s === 'gedaan' || s === 'schuld' ? '<em></em>' : ''}</button>`;
-  return `<section class="kaart"><h2>${esc(k.naam)}</h2><p><b>${kop}</b></p>${sub ? `<p>${sub}</p>` : ''}${g.length + nr.length ? `<div class="strips">${g.map(x => st(x.d, R.stand(k.id, x.d))).join('')}${nr.map(x => st(x.d, 'vooruit')).join('')}</div>` : ''}<div class="onder"><span>${p.n ? `Nog ${keer(p.n)} betaald, ${eur(p.n * k.c)}${meer ? `. De eerste ${nr.length} staan hier.` : ''}` : 'Niets vooruitbetaald'}</span>${mag() ? verlengKnop(k, 'vol klein') : ''}</div></section>`; }
+function kaart(k, max){ const p = R.P[k.id], [kop, sub] = stand2(R, k.id), af = [...p.gedaan.map(x => x.d), ...p.mis].sort(), rij = [...af.filter(d => d < R.nu).slice(-5), ...[...af.filter(d => d >= R.nu), ...p.vooruit.map(x => x.d)].sort()], past = rij.length <= max, zien = past ? rij : rij.slice(0, max - 2);
+  const st = d => { const s = R.stand(k.id, d); return `<button class="strip ${s}" data-a="dag" data-d="${d}" aria-label="${lang(d)}, ${esc(k.naam)}, ${STAND[s]}">${dt(d).getUTCDate()}<span>${kort(dt(d).getUTCMonth())}</span></button>`; };
+  return `<section class="kaart"><h2>${esc(k.naam)}</h2><p><b>${kop}</b></p>${sub ? `<p>${sub}</p>` : ''}${rij.length ? `<div class="strips">${zien.map(st).join('')}${past ? '' : `<div class="strip meer">+${rij.length - zien.length - 1}<span>keer</span></div>` + st(rij[rij.length - 1])}</div>` : ''}<div class="onder"><span>${p.n ? `Nog ${keer(p.n)} betaald, ${eur(p.n * k.c)}` : 'Niets vooruitbetaald'}</span>${mag() ? verlengKnop(k, 'vol klein') : ''}</div></section>`; }
 const potBlok = () => R.pot ? `<section class="pot"><span><b>Restpotje</b><span class="zacht">Geld dat overbleef. Te gebruiken bij Verlengen.</span></span><span class="bedrag">${eur(R.pot)}</span></section>` : '';
 function vOverzicht(){
   if (!R.klussen.length) return (mag() ? `<div class="leeg"><h2>Begin met een klusje</h2><p>Bijvoorbeeld de vaatwasser: € 10,- in totaal, € 0,50 per keer, elke dinsdag. Je ziet meteen hoe lang dat loopt.</p><button class="knop vol" data-a="klus">Klusje toevoegen</button></div>` : `<div class="leeg"><h2>Nog geen klusjes</h2><p>Zodra er een klusje is ingevuld, zie je het hier.</p></div>`) + potBlok();
   const loopt = R.klussen.filter(k => !R.P[k.id].voorbij);
   const ma = maandag(R.nu); let week = ''; for (let i = 0; i < 7; i++) for (const k of R.opDag(plus(ma, i))) week += beurt(k.id, plus(ma, i), 1);
   const oud = R.open.filter(x => x.d < ma);
-  return `${loopt.map(k => kaart(k, loopt.length > 1 ? 10 : 20)).join('') || '<div class="leeg"><h2>Alle klusjes zijn klaar</h2><p>Verleng een klusje onder Klusjes, of voeg een nieuw toe.</p></div>'}${potBlok()}
+  return `${loopt.map(k => kaart(k, loopt.length > 1 ? 10 : 25)).join('') || '<div class="leeg"><h2>Alle klusjes zijn klaar</h2><p>Verleng een klusje onder Klusjes, of voeg een nieuw toe.</p></div>'}${potBlok()}
   ${mag() ? '<div class="acties"><button class="knop ruim" data-a="klus">Klusje toevoegen</button></div>' : ''}
   ${oud.length ? `<section class="blok"><div class="rij"><h2>Nog niet afgevinkt</h2>${mag() ? `<button class="knop klein" data-a="allesok">Alle ${oud.length} uitgevoerd</button>` : ''}</div><ul class="lijst">${oud.slice(-5).reverse().map(x => beurt(x.id, x.d, 1)).join('')}</ul>${oud.length > 5 ? `<p class="hulp">En nog ${oud.length - 5} eerder. Die staan in de kalender.</p>` : ''}</section>` : ''}
   <section class="blok"><div class="rij"><h2>Deze week</h2></div>${week ? `<ul class="lijst">${week}</ul>` : '<p class="zacht">Geen klusjes deze week.</p>'}</section>`;
@@ -307,10 +324,10 @@ function vKalender(){
     const t = R.totaal(ma, zo); inh = (inh || '<p class="zacht">Niets gepland of betaald in deze week.</p>') + `<section class="blok">${tabel('Week', [{t:'Week ' + weeknr(ma), a:'naarmaand', d:ma, w:t}], t)}</section>`;
   } else if (soort === 'maand'){ const een = bij.slice(0, 8) + '01', eind = iso(new Date(Date.UTC(j, m + 1, 0))); titel = `${MND[m]} ${j}`; let cel = ['ma','di','wo','do','vr','za','zo'].map(x => `<div class="dn">${x}</div>`).join('') + '<div></div>'.repeat((wd(een) + 6) % 7);
     for (let d = een; d <= eind; d = plus(d, 1)){ const k = R.opDag(d), b = R.bet.filter(x => x.datum === d).reduce((s, x) => s + x.c, 0), st = k.map(x => R.stand(x.id, d));
-      cel += `<button class="dag${d === R.nu ? ' nu' : ''}" data-a="dag" data-d="${d}" aria-label="${lang(d)}${k.map((x, i) => ', ' + esc(x.naam) + ': ' + STAND[st[i]]).join('')}${b ? ', betaald ' + eur(b) : ''}${heeftOpm(d) ? ', met opmerking' : ''}"><span class="top">${+d.slice(8)}${heeftOpm(d) ? '<u></u>' : ''}${b ? `<span class="plus">+${String(b / 100).replace('.', ',')}</span>` : ''}</span>${st.map(s => `<i class="${s}"></i>`).join('')}</button>`; }
+      cel += `<button class="dag${d === R.nu ? ' nu' : ''}${alleen(st)}" data-a="dag" data-d="${d}" aria-label="${lang(d)}${k.map((x, i) => ', ' + esc(x.naam) + ': ' + STAND[st[i]]).join('')}${b ? ', betaald ' + eur(b) : ''}${heeftOpm(d) ? ', met opmerking' : ''}"><span class="top">${+d.slice(8)}${heeftOpm(d) ? '<u></u>' : ''}${b ? `<span class="plus">+${String(b / 100).replace('.', ',')}</span>` : ''}</span>${alleen(st) ? '' : st.map(s => `<i class="${s}"></i>`).join('')}</button>`; }
     const rijen = []; for (let w = maandag(een); w <= eind; w = plus(w, 7)) rijen.push({t:'Week ' + weeknr(w), a:'naarweek', d:w < een ? een : w, nu:maandag(R.nu) === w, w:R.totaal(w < een ? een : w, plus(w, 6) > eind ? eind : plus(w, 6))});
     inh = `<div class="maand">${cel}</div>${uitleg()}<section class="blok">${tabel('Week', rijen, R.totaal(een, eind))}</section>`;
-  } else { titel = String(j); const rij = a => { let h = ''; for (let d = a; d.slice(0, 7) === a.slice(0, 7); d = plus(d, 1)){ const st = R.opDag(d).map(k => [k, R.stand(k.id, d)]).filter(x => x[1] !== 'onbetaald'); if (st.length) h += `<button data-a="dag" data-d="${d}" aria-label="${lang(d)}${st.map(([k, s]) => ', ' + esc(k.naam) + ': ' + STAND[s]).join('')}${heeftOpm(d) ? ', met opmerking' : ''}">${+d.slice(8)}${st.map(x => `<i class="${x[1]}"></i>`).join('')}${heeftOpm(d) ? '<u></u>' : ''}</button>`; } return h; };
+  } else { titel = String(j); const rij = a => { let h = ''; for (let d = a; d.slice(0, 7) === a.slice(0, 7); d = plus(d, 1)){ const st = R.opDag(d).map(k => [k, R.stand(k.id, d)]).filter(x => x[1] !== 'onbetaald'); if (st.length) h += `<button class="${alleen(st.map(x => x[1]))}" data-a="dag" data-d="${d}" aria-label="${lang(d)}${st.map(([k, s]) => ', ' + esc(k.naam) + ': ' + STAND[s]).join('')}${heeftOpm(d) ? ', met opmerking' : ''}">${+d.slice(8)}${alleen(st.map(x => x[1])) ? '' : st.map(x => `<i class="${x[1]}"></i>`).join('')}${heeftOpm(d) ? '<u></u>' : ''}</button>`; } return h; };
     inh = tabel('Maand', MND.map((t, i) => { const a = `${j}-${String(i + 1).padStart(2, '0')}-01`; return {t, a:'naarmaand', d:a, nu:R.nu.slice(0, 7) === a.slice(0, 7), w:R.totaal(a, a.slice(0, 8) + '31'), extra:rij(a)}; }), R.totaal(j + '-01-01', j + '-12-31')) + uitleg(); }
   return `<div class="seg">${['week','maand','jaar'].map(s => `<button data-a="soort" data-s="${s}" aria-pressed="${s === soort}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>
   <div class="blader"><h2>${titel[0].toUpperCase() + titel.slice(1)}</h2><button class="knop klein" data-a="blader" data-n="-1">Vorige</button><button class="knop klein" data-a="blader" data-n="1">Volgende</button></div>${inh}<div class="acties"><button class="knop klein" data-a="nu">Naar vandaag</button></div>`;
@@ -365,7 +382,7 @@ function vensterKlus(id){ const k = id ? boek.klus[id] : {naam:'', c:null, soort
   <label for="ks">Hoe vaak?</label><select id="ks"><option value="week">Elke week</option><option value="een"${k.soort === 'een' ? ' selected' : ''}>Eén keer</option></select>
   <div id="wekelijks"><fieldset><legend>Op welke dag?</legend><div class="dagen">${[1,2,3,4,5,6,0].map(d => `<label><input type="checkbox" name="dag" value="${d}" aria-label="${DAG[d]}"${k.dagen?.includes(d) ? ' checked' : ''}><span>${DAG[d].slice(0, 2)}</span></label>`).join('')}</div></fieldset></div>
   <label for="kst" id="kstl">Vanaf</label><input id="kst" type="date" value="${k.start}">
-  <div id="einddeel"><fieldset><legend>Is er een einddatum?</legend>${keuze('eind', k.eind ? 'ja' : 'nee', [['nee', 'Nee'], ['ja', 'Ja']])}</fieldset><div id="eindveld"><label for="ke">Stopt op</label><input id="ke" type="date" value="${k.eind || ''}"></div></div>
+  <div id="einddeel"><fieldset><legend>Is er een einddatum?</legend>${keuze('eind', k.eind ? 'ja' : 'nee', [['nee', 'Nee'], ['ja', 'Ja']])}</fieldset><div id="eindveld"><label for="ke">Stopt op</label><input id="ke" type="date" value="${k.eind || ''}">${id && R.kid[id].ruw && R.kid[id].eind !== R.kid[id].ruw ? `<p class="hulp">Door overslaan loopt het door t/m ${lang(R.kid[id].eind)}.</p>` : ''}</div></div>
   <p class="som" id="som" role="status" hidden></p>${onder(id, 'klus')}</form>`); klusSoort(); klusSom(); }
 function klusSoort(){ const f = document.getElementById('klusform'), e = f.ks.value === 'een'; document.getElementById('wekelijks').hidden = document.getElementById('einddeel').hidden = e; document.getElementById('eindveld').hidden = f.eind.value !== 'ja'; document.getElementById('kstl').textContent = e ? 'Op' : 'Vanaf'; }
 /* leest het formulier; geeft {fout, veld} of {w, betaald} */
