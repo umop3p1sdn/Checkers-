@@ -1,5 +1,9 @@
 # Versies
 
+## 20 (1 Jan 2027)
+- Options: knop More programs ↗ naar de verzamelpagina met al mijn programma's (niet in VR)
+- Telt bezoekers mee voor het gebruiksoverzicht (More-programs/more.js)
+
 ## 19 (23 Dec 2026)
 - VR: geen losse vergrote close-up meer bij een sniper; alles gebeurt op het bord zelf
 - VR: vliegen als een drone. Links = omhoog, omlaag en draaien; rechts = vooruit, achteruit en opzij. Rustig optrekken en uitglijden
